@@ -424,7 +424,7 @@ async function bufferToText(buffer: Buffer, filename: string): Promise<string | 
     return buffer.toString("utf8");
   }
 
-  // PDF via pdf-parse only
+  // PDF via pdf-parse with OCR fallback
   if (ext === "pdf") {
     try {
       const pdfParse = (await import("pdf-parse")).default as any;
@@ -433,15 +433,55 @@ async function bufferToText(buffer: Buffer, filename: string): Promise<string | 
         console.log(`✅ pdf-parse success for fixed file ${filename}`);
         return data.text;
       }
-      console.warn(`⚠️ pdf-parse returned empty text for fixed file ${filename}`);
+      console.warn(`⚠️ pdf-parse returned empty text for fixed file ${filename}, trying OCR...`);
+    } catch (err) {
+      console.warn(`⚠️ pdf-parse failed for fixed file ${filename}, trying OCR fallback:`, err);
+    }
+
+    // Fallback: Convert PDF to images and OCR
+    try {
+      const pdfToImg = await import("pdf-to-img");
+      const Tesseract = await import("tesseract.js");
+
+      console.log(`🔄 Starting PDF-to-Image conversion for fixed file ${filename}...`);
+      const images = await pdfToImg.convert({
+        objectUrl: buffer,
+        useCORS: true,
+      });
+
+      let allText = "";
+      const maxPages = Math.min(images.length, 10);
+
+      for (let i = 0; i < maxPages; i++) {
+        const imgBuffer = images[i];
+        console.log(`🔍 Running OCR on fixed file page ${i + 1}/${maxPages}...`);
+
+        const result = await Tesseract.recognize(imgBuffer, "eng", {
+          logger: (info) => {
+            if (info.status === "recognizing text") {
+              console.log(`  OCR progress: ${Math.round(info.progress * 100)}%`);
+            }
+          },
+        });
+
+        if (result.data?.text) {
+          allText += result.data.text + "\n";
+        }
+      }
+
+      if (allText.trim()) {
+        console.log(`✅ OCR success for fixed file ${filename}`);
+        return allText;
+      }
+      console.warn(`⚠️ OCR returned empty text for fixed file ${filename}`);
       return null;
     } catch (err) {
-      console.warn(`⚠️ pdf-parse failed for fixed file ${filename}:`, err);
+      console.warn(`⚠️ PDF OCR fallback failed for fixed file ${filename}:`, err);
       return null;
     }
   }
 
-  console.warn(`⚠️ Unsupported fixed file type (no OCR): ${filename}`);
+  console.warn(`⚠️ Unsupported fixed file type: ${filename}`);
   return null;
 }
 
