@@ -214,6 +214,14 @@ async function geminiRequest(prompt: string, retries = 3): Promise<string | null
 
         console.log(`🔷 Gemini API status: ${resp.status}`);
 
+        if (resp.status === 429) {
+          // Quota exceeded - no point retrying
+          const errorText = await resp.text();
+          console.error(`❌ Gemini API quota exceeded (429):`, errorText);
+          console.warn(`⚠️ This API key appears to be on a free tier or has exhausted its quota.`);
+          return null;
+        }
+
         if (resp.status === 503) {
           if (attempt < retries) {
             console.warn(`⚠️ ${modelName} overloaded (503), retrying in 3s (${attempt}/${retries})...`);
