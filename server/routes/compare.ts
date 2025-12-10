@@ -231,7 +231,7 @@ async function geminiRequest(prompt: string, retries = 3): Promise<string | null
         return null;
       }
 
-      console.log("✅ Gemini API success");
+      console.log(`✅ Gemini API success (response length: ${text.length} chars)`);
       return text;
     } catch (err) {
       console.error(`❌ Gemini request failed (attempt ${attempt}/${retries}):`, err);
