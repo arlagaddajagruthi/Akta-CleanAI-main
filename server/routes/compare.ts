@@ -433,7 +433,7 @@ CLEANING REPORT (Run log / chromatogram):
 ${trunc(reportText, 3500)}
 `;
 
-  return await geminiRequest(prompt);
+  return await openaiRequest(prompt);
 }
 
 /* -------------------------------------------------------------------------- */
