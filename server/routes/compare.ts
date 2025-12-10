@@ -55,10 +55,10 @@ async function fileToText(file?: Express.Multer.File | null): Promise<string | n
 
     // Fallback: Try OCR on the image buffer directly (for PDFs that are actually images)
     try {
-      const Tesseract = await import("tesseract.js");
+      const { recognize } = await import("tesseract.js");
       console.log(`🔍 Attempting OCR directly on PDF buffer for ${file.originalname}...`);
 
-      const result = await Tesseract.recognize(file.buffer, "eng", {
+      const result = await recognize(file.buffer, "eng", {
         logger: (info) => {
           if (info.status === "recognizing text") {
             console.log(`  OCR progress: ${Math.round(info.progress * 100)}%`);
@@ -474,10 +474,10 @@ async function bufferToText(buffer: Buffer, filename: string): Promise<string | 
 
     // Fallback: Try OCR on the image buffer directly
     try {
-      const Tesseract = await import("tesseract.js");
+      const { recognize } = await import("tesseract.js");
       console.log(`🔍 Attempting OCR on fixed PDF buffer ${filename}...`);
 
-      const result = await Tesseract.recognize(buffer, "eng", {
+      const result = await recognize(buffer, "eng", {
         logger: (info) => {
           if (info.status === "recognizing text") {
             console.log(`  OCR progress: ${Math.round(info.progress * 100)}%`);
