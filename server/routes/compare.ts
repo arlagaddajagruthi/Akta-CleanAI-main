@@ -307,6 +307,8 @@ async function generateDetailedComplianceReport(
   const prompt = `
 You are an expert GMP (Good Manufacturing Practice) compliance auditor for AKTA chromatography cleaning.
 
+IMPORTANT: You must output your entire response in ENGLISH. If the SOP, Recipe, or Record documents contain Turkish or other languages, translate any quotes or references to ENGLISH.
+
 You have FOUR text sources:
 1. FIXED AKTA Cleaning Recipe (reference standard)
 2. FIXED AKTA Cleaning SOP (reference standard)
@@ -320,8 +322,8 @@ The user wants EXACTLY this structure and order, and NOTHING ELSE:
 ✅ 1. Compliance Check (Step-by-Step)
 
 For EACH of these requirements, do:
-- State "SOP Requirement:"
-- State "Evidence from Record/Report:"
+- State "SOP Requirement:" (in ENGLISH, translating Turkish or other languages to English)
+- State "Evidence from Record/Report:" (in ENGLISH)
 - End with a line starting with "→ " followed by exactly one of:
   ✔ Compliant
   ⚠ Partially Compliant
@@ -339,7 +341,7 @@ Requirements (use these exact headings in this order):
 8. Reporting & Documentation
 9. Alarms or Manual Interventions in Run Log
 
-Be specific with citations such as "Record Step X" or "Report phase Final WFI flush". If no evidence exists, say so explicitly.
+Be specific with citations such as "Record Step X" or "Report phase Final WFI flush". If no evidence exists, say so explicitly. Always translate requirements from Turkish to English.
 
 ⚠ 2. Deviations Identified
 
