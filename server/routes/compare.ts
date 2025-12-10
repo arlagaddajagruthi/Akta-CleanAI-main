@@ -53,10 +53,29 @@ async function fileToText(file?: Express.Multer.File | null): Promise<string | n
       console.warn(`⚠️ pdf-parse failed for ${file.originalname}, trying OCR fallback:`, err);
     }
 
-    // Fallback: pdf-parse couldn't extract text, return null
-    // The Gemini API will still process the empty content and provide guidance
-    console.log(`⚠️ No text extracted from ${file.originalname}. This may be a scanned PDF - consider re-uploading as clear images or PDF with text.`);
-    return null;
+    // Fallback: Try OCR on the image buffer directly (for PDFs that are actually images)
+    try {
+      const Tesseract = await import("tesseract.js");
+      console.log(`🔍 Attempting OCR directly on PDF buffer for ${file.originalname}...`);
+
+      const result = await Tesseract.recognize(file.buffer, "eng", {
+        logger: (info) => {
+          if (info.status === "recognizing text") {
+            console.log(`  OCR progress: ${Math.round(info.progress * 100)}%`);
+          }
+        },
+      });
+
+      if (result.data?.text?.trim()) {
+        console.log(`✅ OCR success for ${file.originalname}`);
+        return result.data.text;
+      }
+      console.warn(`⚠️ OCR returned empty text for ${file.originalname}`);
+      return null;
+    } catch (err) {
+      console.warn(`⚠️ OCR failed for ${file.originalname}:`, err);
+      return null;
+    }
   }
 
   // 3. IMAGE FILES → direct OCR (no AWS, free)
