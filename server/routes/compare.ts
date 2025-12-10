@@ -840,8 +840,6 @@ export const handleCompareFixed: RequestHandler = async (req, res) => {
 
     const { recipeText, sopText } = await loadFixedTextsOrThrow();
 
-    let finalReport = "AI error: Could not generate compliance report.";
-
     const result = await generateDetailedComplianceReport(
       recipeText,
       sopText,
@@ -850,12 +848,19 @@ export const handleCompareFixed: RequestHandler = async (req, res) => {
     );
 
     if (result) {
-      finalReport = result;
+      return res.json({ complianceReport: result });
     } else {
-      console.warn("⚠️ Gemini returned null — no detailed report generated.");
+      const fallbackReport =
+        "❌ Could not generate compliance report.\n\n" +
+        (reportText || batchRecordText ?
+          "The files were uploaded but could not be properly parsed. This typically means:\n" +
+          "1. The PDFs are image-based (scanned). OCR extraction may have failed.\n" +
+          "2. The Gemini API is temporarily unavailable (503 error).\n\n" +
+          "Please try uploading clear, text-based PDF files or high-resolution images, and try again." :
+          "No text could be extracted from the uploaded files. Please ensure they are valid PDF or text documents.");
+      console.warn("⚠️ Gemini returned null — using fallback error message.");
+      return res.json({ complianceReport: fallbackReport });
     }
-
-    return res.json({ complianceReport: finalReport });
   } catch (err: any) {
     return res.status(500).json({
       complianceReport: err?.message || "Internal server error while generating report.",
