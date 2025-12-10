@@ -181,14 +181,13 @@ function trunc(s: string | null, max = 120000) {
 /*  GEMINI HELPER (v1, gemini-2.5-flash)                                      */
 /* -------------------------------------------------------------------------- */
 
-async function geminiRequest(prompt: string): Promise<string | null> {
+async function geminiRequest(prompt: string, retries = 3): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error("❌ No GEMINI_API_KEY found");
     return null;
   }
 
-  // Your chosen model name (unchanged)
   const modelName = "gemini-2.5-flash";
   const url =
     `https://generativelanguage.googleapis.com/v1/models/${modelName}:generateContent?key=` +
@@ -196,26 +195,53 @@ async function geminiRequest(prompt: string): Promise<string | null> {
 
   const body = {
     contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.2, maxOutputTokens: 4000 },
+    generationConfig: { temperature: 0.2, maxOutputTokens: 8000 },
   };
 
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      console.log(`🔷 Gemini API request (attempt ${attempt}/${retries})...`);
 
-  console.log("🔷 Gemini API status:", resp.status);
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(60000), // 60 second timeout
+      });
 
-  if (!resp.ok) {
-    console.error("❌ Gemini error:", await resp.text());
-    return null;
+      console.log(`🔷 Gemini API status: ${resp.status}`);
+
+      if (resp.status === 503 && attempt < retries) {
+        console.warn(`⚠️ Gemini API overloaded (503), retrying in 3s (${attempt}/${retries})...`);
+        await new Promise(r => setTimeout(r, 3000));
+        continue;
+      }
+
+      if (!resp.ok) {
+        const errorText = await resp.text();
+        console.error(`❌ Gemini error (status ${resp.status}):`, errorText);
+        return null;
+      }
+
+      const json = await resp.json();
+      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+
+      if (!text) {
+        console.warn("⚠️ Gemini returned empty response");
+        return null;
+      }
+
+      console.log("✅ Gemini API success");
+      return text;
+    } catch (err) {
+      console.error(`❌ Gemini request failed (attempt ${attempt}/${retries}):`, err);
+      if (attempt < retries) {
+        await new Promise(r => setTimeout(r, 2000));
+      }
+    }
   }
 
-  const json = await resp.json();
-  const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-  return text || null;
+  return null;
 }
 
 /* -------------------------------------------------------------------------- */
