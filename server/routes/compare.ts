@@ -283,7 +283,7 @@ Return JSON with:
 }
 `;
 
-  const text = await geminiRequest(prompt);
+  const text = await geminiRequest(prompt, 2); // Retry up to 2 times
   if (!text) return null;
 
   try {
