@@ -188,59 +188,75 @@ async function geminiRequest(prompt: string, retries = 3): Promise<string | null
     return null;
   }
 
-  const modelName = "gemini-1.5-flash"; // Fallback to more stable model if 2.5 overloaded
-  const url =
-    `https://generativelanguage.googleapis.com/v1/models/${modelName}:generateContent?key=` +
-    apiKey;
+  // Try models in order of preference (2.5 first, fallback to 1.5)
+  const modelNames = ["gemini-2.5-flash", "gemini-1.5-flash"];
 
-  const body = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.2, maxOutputTokens: 16000 },
-  };
+  for (const modelName of modelNames) {
+    const url =
+      `https://generativelanguage.googleapis.com/v1/models/${modelName}:generateContent?key=` +
+      apiKey;
 
-  for (let attempt = 1; attempt <= retries; attempt++) {
-    try {
-      console.log(`🔷 Gemini API request (attempt ${attempt}/${retries})...`);
+    const body = {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 16000 },
+    };
 
-      const resp = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(60000), // 60 second timeout
-      });
+    for (let attempt = 1; attempt <= retries; attempt++) {
+      try {
+        console.log(`🔷 Gemini API request with ${modelName} (attempt ${attempt}/${retries})...`);
 
-      console.log(`🔷 Gemini API status: ${resp.status}`);
+        const resp = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(60000), // 60 second timeout
+        });
 
-      if (resp.status === 503 && attempt < retries) {
-        console.warn(`⚠️ Gemini API overloaded (503), retrying in 3s (${attempt}/${retries})...`);
-        await new Promise(r => setTimeout(r, 3000));
-        continue;
-      }
+        console.log(`🔷 Gemini API status: ${resp.status}`);
 
-      if (!resp.ok) {
-        const errorText = await resp.text();
-        console.error(`❌ Gemini error (status ${resp.status}):`, errorText);
-        return null;
-      }
+        if (resp.status === 503) {
+          if (attempt < retries) {
+            console.warn(`⚠️ ${modelName} overloaded (503), retrying in 3s (${attempt}/${retries})...`);
+            await new Promise(r => setTimeout(r, 3000));
+            continue;
+          } else {
+            // All attempts failed for this model, try next model
+            console.warn(`⚠️ ${modelName} all attempts failed (503), trying next model...`);
+            break;
+          }
+        }
 
-      const json = await resp.json();
-      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!resp.ok) {
+          const errorText = await resp.text();
+          console.error(`❌ Gemini error (status ${resp.status}):`, errorText);
+          if (resp.status === 404) {
+            // Model doesn't exist, try next
+            console.warn(`⚠️ ${modelName} not found (404), trying next model...`);
+            break;
+          }
+          return null;
+        }
 
-      if (!text) {
-        console.warn("⚠️ Gemini returned empty response");
-        return null;
-      }
+        const json = await resp.json();
+        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
 
-      console.log(`✅ Gemini API success (response length: ${text.length} chars)`);
-      return text;
-    } catch (err) {
-      console.error(`❌ Gemini request failed (attempt ${attempt}/${retries}):`, err);
-      if (attempt < retries) {
-        await new Promise(r => setTimeout(r, 2000));
+        if (!text) {
+          console.warn("⚠️ Gemini returned empty response");
+          return null;
+        }
+
+        console.log(`✅ Gemini API success with ${modelName} (response length: ${text.length} chars)`);
+        return text;
+      } catch (err) {
+        console.error(`❌ Gemini request failed (${modelName}, attempt ${attempt}/${retries}):`, err);
+        if (attempt < retries) {
+          await new Promise(r => setTimeout(r, 2000));
+        }
       }
     }
   }
 
+  console.error("❌ All Gemini models exhausted");
   return null;
 }
 
