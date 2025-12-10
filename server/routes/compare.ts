@@ -24,8 +24,8 @@ function sha256(buf: Buffer) {
 /**
  * Extract text from a file buffer.
  * - For txt/json/yaml: direct utf8
- * - For pdf: pdf-parse only (no OCR, no AWS)
- * - Other types: return null
+ * - For pdf: pdf-parse first, then OCR fallback if empty
+ * - Other image types: OCR via Tesseract (free, no AWS)
  */
 async function fileToText(file?: Express.Multer.File | null): Promise<string | null> {
   if (!file) return null;
@@ -38,8 +38,9 @@ async function fileToText(file?: Express.Multer.File | null): Promise<string | n
     return file.buffer.toString("utf8");
   }
 
-  // 2. PDF FILES → pdf-parse only
+  // 2. PDF FILES → try pdf-parse first, then OCR
   if (ext === "pdf" || mime === "application/pdf") {
+    // Try pdf-parse first (fast, for text-based PDFs)
     try {
       const pdfParse = (await import("pdf-parse")).default as any;
       const data = await pdfParse(file.buffer);
@@ -47,16 +48,82 @@ async function fileToText(file?: Express.Multer.File | null): Promise<string | n
         console.log(`✅ pdf-parse success for ${file.originalname}`);
         return data.text;
       }
-      console.warn(`⚠️ pdf-parse returned empty text for ${file.originalname}`);
+      console.warn(`⚠️ pdf-parse returned empty text for ${file.originalname}, trying OCR...`);
+    } catch (err) {
+      console.warn(`⚠️ pdf-parse failed for ${file.originalname}, trying OCR fallback:`, err);
+    }
+
+    // Fallback: Convert PDF to images and OCR (for scanned/image PDFs)
+    try {
+      const pdfToImg = await import("pdf-to-img");
+      const Tesseract = await import("tesseract.js");
+
+      console.log(`🔄 Starting PDF-to-Image conversion for ${file.originalname}...`);
+      const images = await pdfToImg.convert({
+        objectUrl: file.buffer,
+        useCORS: true,
+      });
+
+      let allText = "";
+      const maxPages = Math.min(images.length, 10); // Limit to 10 pages for performance
+
+      for (let i = 0; i < maxPages; i++) {
+        const imgBuffer = images[i];
+        console.log(`🔍 Running OCR on page ${i + 1}/${maxPages}...`);
+
+        const result = await Tesseract.recognize(imgBuffer, "eng", {
+          logger: (info) => {
+            if (info.status === "recognizing text") {
+              console.log(`  OCR progress: ${Math.round(info.progress * 100)}%`);
+            }
+          },
+        });
+
+        if (result.data?.text) {
+          allText += result.data.text + "\n";
+        }
+      }
+
+      if (allText.trim()) {
+        console.log(`✅ OCR success for ${file.originalname}`);
+        return allText;
+      }
+      console.warn(`⚠️ OCR returned empty text for ${file.originalname}`);
       return null;
     } catch (err) {
-      console.warn(`⚠️ pdf-parse failed to process ${file.originalname}:`, err);
+      console.warn(`⚠️ PDF OCR fallback failed for ${file.originalname}:`, err);
       return null;
     }
   }
 
-  // 3. Unsupported type
-  console.warn(`⚠️ Unsupported file type for OCR-less mode: ${file.originalname}`);
+  // 3. IMAGE FILES → direct OCR (no AWS, free)
+  if (["png", "jpg", "jpeg", "tif", "tiff", "bmp", "gif"].includes(ext)) {
+    try {
+      const Tesseract = await import("tesseract.js");
+      console.log(`🔍 Running OCR on image ${file.originalname}...`);
+
+      const result = await Tesseract.recognize(file.buffer, "eng", {
+        logger: (info) => {
+          if (info.status === "recognizing text") {
+            console.log(`  OCR progress: ${Math.round(info.progress * 100)}%`);
+          }
+        },
+      });
+
+      if (result.data?.text?.trim()) {
+        console.log(`✅ OCR success for ${file.originalname}`);
+        return result.data.text;
+      }
+      console.warn(`⚠️ OCR returned empty text for ${file.originalname}`);
+      return null;
+    } catch (err) {
+      console.warn(`⚠️ OCR failed for ${file.originalname}:`, err);
+      return null;
+    }
+  }
+
+  // 4. Unsupported type
+  console.warn(`⚠️ Unsupported file type: ${file.originalname}`);
   return null;
 }
 
