@@ -195,7 +195,7 @@ async function geminiRequest(prompt: string, retries = 3): Promise<string | null
 
   const body = {
     contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.2, maxOutputTokens: 8000 },
+    generationConfig: { temperature: 0.2, maxOutputTokens: 16000 },
   };
 
   for (let attempt = 1; attempt <= retries; attempt++) {
