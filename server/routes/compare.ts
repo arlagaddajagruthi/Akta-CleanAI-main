@@ -674,7 +674,7 @@ export const handleCompare: RequestHandler = async (req, res) => {
           parsed: Boolean(reportText),
         },
         aiUsed: Boolean(ai),
-        aiModel: ai ? "gemini-2.5-flash" : undefined,
+        aiModel: ai ? "gpt-4o-mini" : undefined,
       },
     } as const;
 
@@ -821,7 +821,7 @@ export const handleCompareText: RequestHandler = async (req, res) => {
         sop: { length: sopText?.length || 0 },
         report: { length: reportText?.length || 0 },
         aiUsed: Boolean(ai),
-        aiModel: ai ? "gemini-2.5-flash" : undefined,
+        aiModel: ai ? "gpt-4o-mini" : undefined,
         heuristics: {
           hasFlow1200,
           inletCount,
