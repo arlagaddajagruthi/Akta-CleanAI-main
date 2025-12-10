@@ -420,9 +420,29 @@ async function bufferToText(buffer: Buffer, filename: string): Promise<string | 
       console.warn(`⚠️ pdf-parse failed for fixed file ${filename}, trying OCR fallback:`, err);
     }
 
-    // Fallback: pdf-parse couldn't extract text, return null
-    console.log(`⚠️ No text extracted from fixed file ${filename}. This may be a scanned PDF.`);
-    return null;
+    // Fallback: Try OCR on the image buffer directly
+    try {
+      const Tesseract = await import("tesseract.js");
+      console.log(`🔍 Attempting OCR on fixed PDF buffer ${filename}...`);
+
+      const result = await Tesseract.recognize(buffer, "eng", {
+        logger: (info) => {
+          if (info.status === "recognizing text") {
+            console.log(`  OCR progress: ${Math.round(info.progress * 100)}%`);
+          }
+        },
+      });
+
+      if (result.data?.text?.trim()) {
+        console.log(`✅ OCR success for fixed file ${filename}`);
+        return result.data.text;
+      }
+      console.warn(`⚠️ OCR returned empty text for fixed file ${filename}`);
+      return null;
+    } catch (err) {
+      console.warn(`⚠️ OCR failed for fixed file ${filename}:`, err);
+      return null;
+    }
   }
 
   console.warn(`⚠️ Unsupported fixed file type: ${filename}`);
