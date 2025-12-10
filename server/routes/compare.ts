@@ -53,90 +53,10 @@ async function fileToText(file?: Express.Multer.File | null): Promise<string | n
       console.warn(`⚠️ pdf-parse failed for ${file.originalname}, trying OCR fallback:`, err);
     }
 
-    // Fallback: Use pdfjs-dist to extract images and OCR
-    try {
-      const pdfjsLib = await import("pdfjs-dist");
-      const Tesseract = await import("tesseract.js");
-
-      console.log(`🔄 Loading PDF with pdfjs-dist for ${file.originalname}...`);
-
-      const pdf = await pdfjsLib.getDocument({ data: file.buffer }).promise;
-      const numPages = Math.min(pdf.numPages, 10); // Limit to 10 pages
-
-      let allText = "";
-
-      for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-        const page = await pdf.getPage(pageNum);
-        const viewport = page.getViewport({ scale: 2 });
-
-        console.log(`🔍 OCR processing page ${pageNum}/${numPages}...`);
-
-        const canvas = await page.render({
-          canvasContext: {
-            fillText: () => {},
-            fillRect: () => {},
-            createImageData: () => ({} as any),
-            getImageData: () => ({} as any),
-            putImageData: () => {},
-            strokeRect: () => {},
-            clearRect: () => {},
-            save: () => {},
-            fillStyle: "",
-            restore: () => {},
-            beginPath: () => {},
-            moveTo: () => {},
-            lineTo: () => {},
-            closePath: () => {},
-            stroke: () => {},
-            drawImage: () => {},
-            translate: () => {},
-            scale: () => {},
-            rotate: () => {},
-            transform: () => {},
-            setTransform: () => {},
-            resetTransform: () => {},
-            fill: () => {},
-            measureText: () => ({ width: 0 }),
-            arc: () => {},
-            arcTo: () => {},
-            bezierCurveTo: () => {},
-            quadraticCurveTo: () => {},
-            ellipse: () => {},
-            rect: () => {},
-            font: "",
-            textAlign: "start" as any,
-            textBaseline: "alphabetic" as any,
-            direction: "ltr" as any,
-            lineCap: "butt" as any,
-            lineJoin: "miter" as any,
-            lineWidth: 1,
-            miterLimit: 10,
-            shadowBlur: 0,
-            shadowColor: "",
-            shadowOffsetX: 0,
-            shadowOffsetY: 0,
-            globalAlpha: 1,
-            globalCompositeOperation: "source-over" as any,
-            canvas: { width: viewport.width, height: viewport.height } as any,
-          } as any,
-          viewport,
-        }).promise;
-
-        // For now, skip page image OCR and try next fallback
-        console.warn(`⚠️ Canvas rendering not available for OCR, skipping page ${pageNum}`);
-      }
-
-      if (allText.trim()) {
-        console.log(`✅ OCR success for ${file.originalname}`);
-        return allText;
-      }
-
-      console.warn(`⚠️ PDF OCR extraction had no results for ${file.originalname}`);
-      return null;
-    } catch (err) {
-      console.warn(`⚠️ PDF OCR with pdfjs-dist failed for ${file.originalname}:`, err);
-      return null;
-    }
+    // Fallback: pdf-parse couldn't extract text, return null
+    // The Gemini API will still process the empty content and provide guidance
+    console.log(`⚠️ No text extracted from ${file.originalname}. This may be a scanned PDF - consider re-uploading as clear images or PDF with text.`);
+    return null;
   }
 
   // 3. IMAGE FILES → direct OCR (no AWS, free)
