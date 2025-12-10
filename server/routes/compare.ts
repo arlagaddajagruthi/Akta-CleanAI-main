@@ -188,7 +188,7 @@ async function geminiRequest(prompt: string, retries = 3): Promise<string | null
     return null;
   }
 
-  const modelName = "gemini-2.5-flash";
+  const modelName = "gemini-1.5-flash"; // Fallback to more stable model if 2.5 overloaded
   const url =
     `https://generativelanguage.googleapis.com/v1/models/${modelName}:generateContent?key=` +
     apiKey;
