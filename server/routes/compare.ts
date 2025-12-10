@@ -181,90 +181,87 @@ function trunc(s: string | null, max = 120000) {
 /*  GEMINI HELPER (v1, gemini-2.5-flash)                                      */
 /* -------------------------------------------------------------------------- */
 
-async function geminiRequest(prompt: string, retries = 3): Promise<string | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
+async function openaiRequest(prompt: string, retries = 3): Promise<string | null> {
+  const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    console.error("❌ No GEMINI_API_KEY found");
+    console.error("❌ No OPENAI_API_KEY found");
     return null;
   }
 
-  // Try models in order of preference (2.5 first, fallback to 1.5)
-  const modelNames = ["gemini-2.5-flash", "gemini-1.5-flash"];
+  const url = "https://api.openai.com/v1/chat/completions";
 
-  for (const modelName of modelNames) {
-    const url =
-      `https://generativelanguage.googleapis.com/v1/models/${modelName}:generateContent?key=` +
-      apiKey;
+  const body = {
+    model: "gpt-4o-mini",
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0.2,
+    max_tokens: 16000,
+  };
 
-    const body = {
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 16000 },
-    };
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      console.log(`🔷 OpenAI API request (attempt ${attempt}/${retries})...`);
 
-    for (let attempt = 1; attempt <= retries; attempt++) {
-      try {
-        console.log(`🔷 Gemini API request with ${modelName} (attempt ${attempt}/${retries})...`);
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(60000), // 60 second timeout
+      });
 
-        const resp = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(60000), // 60 second timeout
-        });
+      console.log(`🔷 OpenAI API status: ${resp.status}`);
 
-        console.log(`🔷 Gemini API status: ${resp.status}`);
-
-        if (resp.status === 429) {
-          // Quota exceeded - no point retrying
-          const errorText = await resp.text();
-          console.error(`❌ Gemini API quota exceeded (429):`, errorText);
-          console.warn(`⚠️ This API key appears to be on a free tier or has exhausted its quota.`);
-          return null;
-        }
-
-        if (resp.status === 503) {
-          if (attempt < retries) {
-            console.warn(`⚠️ ${modelName} overloaded (503), retrying in 3s (${attempt}/${retries})...`);
-            await new Promise(r => setTimeout(r, 3000));
-            continue;
-          } else {
-            // All attempts failed for this model, try next model
-            console.warn(`⚠️ ${modelName} all attempts failed (503), trying next model...`);
-            break;
-          }
-        }
-
-        if (!resp.ok) {
-          const errorText = await resp.text();
-          console.error(`❌ Gemini error (status ${resp.status}):`, errorText);
-          if (resp.status === 404) {
-            // Model doesn't exist, try next
-            console.warn(`⚠️ ${modelName} not found (404), trying next model...`);
-            break;
-          }
-          return null;
-        }
-
-        const json = await resp.json();
-        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-        if (!text) {
-          console.warn("⚠️ Gemini returned empty response");
-          return null;
-        }
-
-        console.log(`✅ Gemini API success with ${modelName} (response length: ${text.length} chars)`);
-        return text;
-      } catch (err) {
-        console.error(`❌ Gemini request failed (${modelName}, attempt ${attempt}/${retries}):`, err);
+      if (resp.status === 429) {
+        // Rate limited - retry with backoff
         if (attempt < retries) {
-          await new Promise(r => setTimeout(r, 2000));
+          const delayMs = 5000 * attempt; // exponential backoff
+          console.warn(`⚠️ Rate limited (429), retrying in ${delayMs}ms (${attempt}/${retries})...`);
+          await new Promise(r => setTimeout(r, delayMs));
+          continue;
         }
+        const errorText = await resp.text();
+        console.error(`❌ OpenAI API rate limited (429):`, errorText);
+        return null;
+      }
+
+      if (resp.status === 503) {
+        if (attempt < retries) {
+          console.warn(`⚠️ Service overloaded (503), retrying in 3s (${attempt}/${retries})...`);
+          await new Promise(r => setTimeout(r, 3000));
+          continue;
+        }
+        const errorText = await resp.text();
+        console.error(`❌ OpenAI API overloaded (503):`, errorText);
+        return null;
+      }
+
+      if (!resp.ok) {
+        const errorText = await resp.text();
+        console.error(`❌ OpenAI error (status ${resp.status}):`, errorText);
+        return null;
+      }
+
+      const json = await resp.json();
+      const text = json?.choices?.[0]?.message?.content;
+
+      if (!text) {
+        console.warn("⚠️ OpenAI returned empty response");
+        return null;
+      }
+
+      console.log(`✅ OpenAI API success (response length: ${text.length} chars)`);
+      return text;
+    } catch (err) {
+      console.error(`❌ OpenAI request failed (attempt ${attempt}/${retries}):`, err);
+      if (attempt < retries) {
+        await new Promise(r => setTimeout(r, 2000));
       }
     }
   }
 
-  console.error("❌ All Gemini models exhausted");
+  console.error("❌ All OpenAI requests failed");
   return null;
 }
 
