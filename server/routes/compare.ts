@@ -934,10 +934,10 @@ export const handleCompareFixed: RequestHandler = async (req, res) => {
       console.warn("⚠️ Gemini returned null — no detailed report generated.");
     }
 
-    return res.json({ report: finalReport });
+    return res.json({ complianceReport: finalReport });
   } catch (err: any) {
     return res.status(500).json({
-      report: err?.message || "Internal server error while generating report.",
+      complianceReport: err?.message || "Internal server error while generating report.",
     });
   }
 };
@@ -974,10 +974,10 @@ export const handleCompareFixedText: RequestHandler = async (req, res) => {
       finalReport = result;
     }
 
-    return res.json({ report: finalReport });
+    return res.json({ complianceReport: finalReport });
   } catch (err: any) {
     return res.status(500).json({
-      report: err?.message || "Internal server error in text mode.",
+      complianceReport: err?.message || "Internal server error in text mode.",
     });
   }
 };
