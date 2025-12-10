@@ -887,8 +887,6 @@ export const handleCompareFixedText: RequestHandler = async (req, res) => {
 
     const { recipeText, sopText } = await loadFixedTextsOrThrow();
 
-    let finalReport = "AI error: Could not generate compliance report.";
-
     const result = await generateDetailedComplianceReport(
       recipeText,
       sopText,
@@ -897,10 +895,19 @@ export const handleCompareFixedText: RequestHandler = async (req, res) => {
     );
 
     if (result) {
-      finalReport = result;
+      return res.json({ complianceReport: result });
+    } else {
+      const fallbackReport =
+        "❌ Could not generate compliance report.\n\n" +
+        (reportText || batchRecordText ?
+          "The files were processed but the Gemini API could not generate a report. This typically means:\n" +
+          "1. The Gemini API is temporarily unavailable.\n" +
+          "2. The request was too large.\n\n" +
+          "Please try again in a moment." :
+          "No text data was provided. Please submit report and batch record text.");
+      console.warn("⚠️ Gemini returned null in text mode — using fallback error message.");
+      return res.json({ complianceReport: fallbackReport });
     }
-
-    return res.json({ complianceReport: finalReport });
   } catch (err: any) {
     return res.status(500).json({
       complianceReport: err?.message || "Internal server error in text mode.",
