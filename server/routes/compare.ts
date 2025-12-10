@@ -251,7 +251,7 @@ async function geminiRequest(prompt: string, retries = 3): Promise<string | null
 async function aiExtract(recipeText: string, sopText: string, reportText: string) {
   const prompt = `
 You extract structured JSON values from AKTA cleaning documents.
-Return ONLY valid JSON. No markdown, no commentary.
+Return ONLY valid JSON. No markdown, no commentary. All string values must be in ENGLISH.
 
 AKTA_RECIPE:
 ${trunc(recipeText)}
@@ -264,7 +264,7 @@ ${trunc(reportText)}
 
 Return JSON with:
 {
-  "productName": string|null,
+  "productName": string|null (in English),
   "batchNumber": string|null,
   "startDateTime": string|null,
   "phProbeNotConnected": boolean|null,
@@ -273,13 +273,13 @@ Return JSON with:
   "coverageAtFlow": boolean|null,
   "conductivityWithinRangeValue": number|null,
   "incubated30min": boolean|null,
-  "holdTimeClampState": string|null,
+  "holdTimeClampState": string|null (in English),
   "postHoldRun": boolean|null,
   "conductivityReachedWfiLimit": boolean|null,
   "sampleTakenQc": boolean|null,
   "endDateTime": string|null,
   "reportSaved": boolean|null,
-  "remarks": string|null
+  "remarks": string|null (in English)
 }
 `;
 
