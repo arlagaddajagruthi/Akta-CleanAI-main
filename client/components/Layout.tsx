@@ -4,9 +4,7 @@ import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import HistorySidebar from "@/components/HistorySidebar";
 
-const navItems = [
-  { to: "/process", label: "Process" },
-];
+const navItems = [{ to: "/process", label: "Process" }];
 
 interface HistoryItem {
   id: string;
@@ -18,10 +16,20 @@ interface HistoryItem {
   data: any;
 }
 
+interface OutletContextValue {
+  selectedHistory: HistoryItem | null;
+  setHistory: (history: HistoryItem[]) => void;
+  onNewSession: () => void;
+  triggerProcessReset: () => void;
+}
+
 export default function Layout() {
   const location = useLocation();
   const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [selectedHistory, setSelectedHistory] = useState<HistoryItem | null>(null);
+  const [selectedHistory, setSelectedHistory] = useState<HistoryItem | null>(
+    null,
+  );
+  const [resetTrigger, setResetTrigger] = useState<number>(0);
 
   useEffect(() => {
     try {
@@ -42,6 +50,14 @@ export default function Layout() {
 
   const handleNewSession = () => {
     setSelectedHistory(null);
+    setResetTrigger((prev) => prev + 1);
+  };
+
+  const contextValue: OutletContextValue = {
+    selectedHistory,
+    setHistory,
+    onNewSession: handleNewSession,
+    triggerProcessReset: handleNewSession,
   };
 
   return (
@@ -58,13 +74,21 @@ export default function Layout() {
           <div className="container flex h-16 items-center gap-6">
             <Link to="/" className="flex items-center gap-2">
               <div className="size-8 rounded-md bg-primary/10 ring-1 ring-primary/30 grid place-items-center">
-                <svg viewBox="0 0 24 24" className="size-5 text-primary" fill="none" stroke="currentColor" strokeWidth="1.5">
-                  <path d="M4 16c4-8 12-8 16 0"/>
-                  <path d="M4 12c4-6 12-6 16 0"/>
-                  <path d="M4 8c4-4 12-4 16 0"/>
+                <svg
+                  viewBox="0 0 24 24"
+                  className="size-5 text-primary"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                >
+                  <path d="M4 16c4-8 12-8 16 0" />
+                  <path d="M4 12c4-6 12-6 16 0" />
+                  <path d="M4 8c4-4 12-4 16 0" />
                 </svg>
               </div>
-              <span className="font-extrabold tracking-tight text-xl">AKTA CleanAI</span>
+              <span className="font-extrabold tracking-tight text-xl">
+                AKTA CleanAI
+              </span>
             </Link>
             <nav className="hidden md:flex items-center gap-1">
               {navItems.map((n) => (
@@ -74,7 +98,7 @@ export default function Layout() {
                   className={({ isActive }) =>
                     cn(
                       "px-3 py-2 rounded-md text-sm font-medium hover:bg-accent hover:text-accent-foreground transition-colors",
-                      isActive && "bg-primary/10 text-primary"
+                      isActive && "bg-primary/10 text-primary",
                     )
                   }
                 >
@@ -86,12 +110,14 @@ export default function Layout() {
           </div>
         </header>
         <main className="container py-10">
-          <Outlet context={{ selectedHistory, setHistory, onNewSession: handleNewSession }} />
+          <Outlet context={{ ...contextValue, resetTrigger }} />
         </main>
         <footer className="border-t">
           <div className="container py-8 text-sm text-muted-foreground flex items-center justify-between">
             <p>© {new Date().getFullYear()} AKTA CleanAI</p>
-            <p className="hidden sm:block">Automated AKTA cleaning report → batch record pipeline</p>
+            <p className="hidden sm:block">
+              Automated AKTA cleaning report → batch record pipeline
+            </p>
           </div>
         </footer>
       </div>

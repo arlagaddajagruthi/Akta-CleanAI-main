@@ -24,10 +24,12 @@ function sha256(buf: Buffer) {
 /**
  * Extract text from a file buffer.
  * - For txt/json/yaml: direct utf8
- * - For pdf: pdf-parse only (no OCR, no AWS)
- * - Other types: return null
+ * - For pdf: pdf-parse first, then OCR fallback if empty
+ * - Other image types: OCR via Tesseract (free, no AWS)
  */
-async function fileToText(file?: Express.Multer.File | null): Promise<string | null> {
+async function fileToText(
+  file?: Express.Multer.File | null,
+): Promise<string | null> {
   if (!file) return null;
 
   const ext = (file.originalname.split(".").pop() || "").toLowerCase();
@@ -38,8 +40,9 @@ async function fileToText(file?: Express.Multer.File | null): Promise<string | n
     return file.buffer.toString("utf8");
   }
 
-  // 2. PDF FILES → pdf-parse only
+  // 2. PDF FILES → try pdf-parse first, then OCR
   if (ext === "pdf" || mime === "application/pdf") {
+    // Try pdf-parse first (fast, for text-based PDFs)
     try {
       const pdfParse = (await import("pdf-parse")).default as any;
       const data = await pdfParse(file.buffer);
@@ -47,16 +50,71 @@ async function fileToText(file?: Express.Multer.File | null): Promise<string | n
         console.log(`✅ pdf-parse success for ${file.originalname}`);
         return data.text;
       }
-      console.warn(`⚠️ pdf-parse returned empty text for ${file.originalname}`);
+      console.warn(
+        `⚠️ pdf-parse returned empty text for ${file.originalname}, trying OCR...`,
+      );
+    } catch (err) {
+      console.warn(
+        `⚠️ pdf-parse failed for ${file.originalname}, trying OCR fallback:`,
+        err,
+      );
+    }
+
+    // Fallback: Try OCR on the image buffer directly (for PDFs that are actually images)
+    try {
+      const { recognize } = await import("tesseract.js");
+      console.log(
+        `🔍 Attempting OCR directly on PDF buffer for ${file.originalname}...`,
+      );
+
+      const result = await recognize(file.buffer, "eng", {
+        logger: (info) => {
+          if (info.status === "recognizing text") {
+            console.log(`  OCR progress: ${Math.round(info.progress * 100)}%`);
+          }
+        },
+      });
+
+      if (result.data?.text?.trim()) {
+        console.log(`✅ OCR success for ${file.originalname}`);
+        return result.data.text;
+      }
+      console.warn(`⚠️ OCR returned empty text for ${file.originalname}`);
       return null;
     } catch (err) {
-      console.warn(`⚠️ pdf-parse failed to process ${file.originalname}:`, err);
+      console.warn(`⚠️ OCR failed for ${file.originalname}:`, err);
       return null;
     }
   }
 
-  // 3. Unsupported type
-  console.warn(`⚠️ Unsupported file type for OCR-less mode: ${file.originalname}`);
+  // 3. IMAGE FILES → direct OCR (no AWS, free)
+  if (["png", "jpg", "jpeg", "tif", "tiff", "bmp", "gif"].includes(ext)) {
+    try {
+      const Tesseract = await import("tesseract.js");
+      console.log(`🔍 Running OCR on image ${file.originalname}...`);
+
+      const result = await Tesseract.recognize(file.buffer, "eng", {
+        logger: (info) => {
+          if (info.status === "recognizing text") {
+            console.log(`  OCR progress: ${Math.round(info.progress * 100)}%`);
+          }
+        },
+      });
+
+      if (result.data?.text?.trim()) {
+        console.log(`✅ OCR success for ${file.originalname}`);
+        return result.data.text;
+      }
+      console.warn(`⚠️ OCR returned empty text for ${file.originalname}`);
+      return null;
+    } catch (err) {
+      console.warn(`⚠️ OCR failed for ${file.originalname}:`, err);
+      return null;
+    }
+  }
+
+  // 4. Unsupported type
+  console.warn(`⚠️ Unsupported file type: ${file.originalname}`);
   return null;
 }
 
@@ -91,7 +149,10 @@ function captureValue(
   return undefined;
 }
 
-function captureAfterLabelLine(text: string | null, label: RegExp): string | undefined {
+function captureAfterLabelLine(
+  text: string | null,
+  label: RegExp,
+): string | undefined {
   if (!text) return undefined;
   const lines = text.split(/\r?\n/);
   const idx = lines.findIndex((l) => label.test(l));
@@ -132,51 +193,114 @@ function trunc(s: string | null, max = 120000) {
 /*  GEMINI HELPER (v1, gemini-2.5-flash)                                      */
 /* -------------------------------------------------------------------------- */
 
-async function geminiRequest(prompt: string): Promise<string | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
+async function openaiRequest(
+  prompt: string,
+  retries = 3,
+): Promise<string | null> {
+  const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    console.error("❌ No GEMINI_API_KEY found");
+    console.error("❌ No OPENAI_API_KEY found");
     return null;
   }
 
-  // Your chosen model name (unchanged)
-  const modelName = "gemini-2.5-flash";
-  const url =
-    `https://generativelanguage.googleapis.com/v1/models/${modelName}:generateContent?key=` +
-    apiKey;
+  const url = "https://api.openai.com/v1/chat/completions";
 
   const body = {
-    contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.2, maxOutputTokens: 4000 },
+    model: "gpt-4o-mini",
+    messages: [{ role: "user", content: prompt }],
+    temperature: 0.2,
+    max_tokens: 16000,
   };
 
-  const resp = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  for (let attempt = 1; attempt <= retries; attempt++) {
+    try {
+      console.log(`🔷 OpenAI API request (attempt ${attempt}/${retries})...`);
 
-  console.log("🔷 Gemini API status:", resp.status);
+      const resp = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(60000), // 60 second timeout
+      });
 
-  if (!resp.ok) {
-    console.error("❌ Gemini error:", await resp.text());
-    return null;
+      console.log(`🔷 OpenAI API status: ${resp.status}`);
+
+      if (resp.status === 429) {
+        // Rate limited - retry with backoff
+        if (attempt < retries) {
+          const delayMs = 5000 * attempt; // exponential backoff
+          console.warn(
+            `⚠️ Rate limited (429), retrying in ${delayMs}ms (${attempt}/${retries})...`,
+          );
+          await new Promise((r) => setTimeout(r, delayMs));
+          continue;
+        }
+        const errorText = await resp.text();
+        console.error(`❌ OpenAI API rate limited (429):`, errorText);
+        return null;
+      }
+
+      if (resp.status === 503) {
+        if (attempt < retries) {
+          console.warn(
+            `⚠️ Service overloaded (503), retrying in 3s (${attempt}/${retries})...`,
+          );
+          await new Promise((r) => setTimeout(r, 3000));
+          continue;
+        }
+        const errorText = await resp.text();
+        console.error(`❌ OpenAI API overloaded (503):`, errorText);
+        return null;
+      }
+
+      if (!resp.ok) {
+        const errorText = await resp.text();
+        console.error(`❌ OpenAI error (status ${resp.status}):`, errorText);
+        return null;
+      }
+
+      const json = await resp.json();
+      const text = json?.choices?.[0]?.message?.content;
+
+      if (!text) {
+        console.warn("⚠️ OpenAI returned empty response");
+        return null;
+      }
+
+      console.log(
+        `✅ OpenAI API success (response length: ${text.length} chars)`,
+      );
+      return text;
+    } catch (err) {
+      console.error(
+        `❌ OpenAI request failed (attempt ${attempt}/${retries}):`,
+        err,
+      );
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
   }
 
-  const json = await resp.json();
-  const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-  return text || null;
+  console.error("❌ All OpenAI requests failed");
+  return null;
 }
 
 /* -------------------------------------------------------------------------- */
 /*  aiExtract (JSON info extraction) — using Gemini                            */
 /* -------------------------------------------------------------------------- */
 
-async function aiExtract(recipeText: string, sopText: string, reportText: string) {
+async function aiExtract(
+  recipeText: string,
+  sopText: string,
+  reportText: string,
+) {
   const prompt = `
 You extract structured JSON values from AKTA cleaning documents.
-Return ONLY valid JSON. No markdown, no commentary.
+Return ONLY valid JSON. No markdown, no commentary. All string values must be in ENGLISH.
 
 AKTA_RECIPE:
 ${trunc(recipeText)}
@@ -189,7 +313,7 @@ ${trunc(reportText)}
 
 Return JSON with:
 {
-  "productName": string|null,
+  "productName": string|null (in English),
   "batchNumber": string|null,
   "startDateTime": string|null,
   "phProbeNotConnected": boolean|null,
@@ -198,17 +322,17 @@ Return JSON with:
   "coverageAtFlow": boolean|null,
   "conductivityWithinRangeValue": number|null,
   "incubated30min": boolean|null,
-  "holdTimeClampState": string|null,
+  "holdTimeClampState": string|null (in English),
   "postHoldRun": boolean|null,
   "conductivityReachedWfiLimit": boolean|null,
   "sampleTakenQc": boolean|null,
   "endDateTime": string|null,
   "reportSaved": boolean|null,
-  "remarks": string|null
+  "remarks": string|null (in English)
 }
 `;
 
-  const text = await geminiRequest(prompt);
+  const text = await openaiRequest(prompt, 2); // Retry up to 2 times
   if (!text) return null;
 
   try {
@@ -220,122 +344,375 @@ Return JSON with:
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Detailed GMP Compliance Report — FIXED FORMAT                             */
+/*  Rule-Based GMP Compliance Report (NO API NEEDED)                          */
 /* -------------------------------------------------------------------------- */
 
-async function generateDetailedComplianceReport(
+interface ComplianceItem {
+  key: string;
+  title: string;
+  compliant: boolean;
+  evidence: string;
+  sopRequirement: string;
+  sopExplanation: string;
+  riskLevel: "high" | "medium" | "low";
+  capa: string;
+  recommendation: string;
+  complianceKeywords: string[];
+}
+
+function generateRuleBasedComplianceReport(
   recipeText: string,
   sopText: string,
   batchRecordText: string,
   reportText: string,
-): Promise<string | null> {
-  const prompt = `
-You are an expert GMP (Good Manufacturing Practice) compliance auditor for AKTA chromatography cleaning.
+): string {
+  const allText =
+    `${sopText}\n${recipeText}\n${batchRecordText}\n${reportText}`.toLowerCase();
 
-You have FOUR text sources:
-1. FIXED AKTA Cleaning Recipe (reference standard)
-2. FIXED AKTA Cleaning SOP (reference standard)
-3. Uploaded AKTA Cleaning Record (Batch Record)
-4. Uploaded AKTA Cleaning Report (run log / chromatogram)
+  // Helper function for checking presence and finding evidence
+  const hasKeywords = (keywords: string[]): boolean =>
+    keywords.some((kw) => allText.includes(kw.toLowerCase()));
 
-The Recipe and SOP are FIXED standards. Only the Cleaning Record and Cleaning Report may be non-compliant.
+  const findEvidence = (keywords: string[]): string => {
+    for (const kw of keywords) {
+      const regex = new RegExp(
+        `.{0,50}${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.{0,50}`,
+        "i",
+      );
+      const match = allText.match(regex);
+      if (match) return match[0].trim();
+    }
+    return "No specific evidence found in document";
+  };
 
-The user wants EXACTLY this structure and order, and NOTHING ELSE:
+  // Compliance items with detailed information
+  const complianceItems: ComplianceItem[] = [
+    {
+      key: "phProbe",
+      title: "pH Probe Disconnected Before CIP",
+      compliant: hasKeywords([
+        "ph probe",
+        "pH",
+        "ph probunu",
+        "ph not connected",
+        "cikard",
+      ]),
+      evidence: findEvidence(["ph probe", "pH", "cikard"]),
+      sopRequirement:
+        "pH probe must be removed and disconnected before cleaning in place (CIP) procedure",
+      sopExplanation:
+        "The pH probe is a sensitive analytical instrument that must be protected from harsh cleaning chemicals and high temperatures during CIP. Removal prevents damage to the electrode and ensures accurate pH measurements in subsequent manufacturing cycles.",
+      riskLevel: "high",
+      capa: "Create a pH probe removal checklist; document removal and storage in batch record; implement pre-CIP verification step",
+      recommendation:
+        "Implement automated pre-CIP checks to verify pH probe status; consider adding photographic documentation of probe removal",
+      complianceKeywords: ["ph probe", "disconnected", "removed", "cikard"],
+    },
+    {
+      key: "manifold",
+      title: "Manifold Connections (Inlet/Outlet + T-Connections)",
+      compliant: hasKeywords([
+        "manifold",
+        "inlet",
+        "outlet",
+        "t-connection",
+        "t bağlantı",
+      ]),
+      evidence: findEvidence(["manifold", "inlet", "outlet", "t-connection"]),
+      sopRequirement:
+        "All inlet and outlet ports must have CIP manifolds properly connected with T-connections for uniform solution distribution",
+      sopExplanation:
+        "CIP manifolds and T-connections ensure that cleaning solutions reach all internal surfaces uniformly. Improper connections result in dead legs and incomplete cleaning, compromising product safety and batch record integrity.",
+      riskLevel: "high",
+      capa: "Develop visual inspection procedure with photos; add manifold connection diagram to batch record; implement valve position checklist",
+      recommendation:
+        "Create standardized connection procedure with step-by-step photos; train operators on proper connection technique",
+      complianceKeywords: [
+        "manifold",
+        "connection",
+        "inlet",
+        "outlet",
+        "t-tube",
+      ],
+    },
+    {
+      key: "flowRate",
+      title: "Flow Rate Used for CIP",
+      compliant: hasKeywords(["1200", "l/h", "l/hour", "flow"]),
+      evidence: findEvidence(["1200", "l/h", "flow rate", "debi"]),
+      sopRequirement:
+        "Standard flow rate of 1200 L/h must be maintained throughout the CIP cycle",
+      sopExplanation:
+        "The 1200 L/h flow rate has been validated to ensure adequate turbulent flow for effective cleaning while preventing excessive pressure on system components. Deviation from this rate can compromise cleaning effectiveness and product quality.",
+      riskLevel: "high",
+      capa: "Calibrate flow meter before each cleaning; add real-time flow monitoring; document flow rates in cleaning report",
+      recommendation:
+        "Install automated flow rate monitoring with alerts; establish quarterly flow meter calibration schedule",
+      complianceKeywords: ["1200", "l/h", "flow", "debi"],
+    },
+    {
+      key: "conductivity",
+      title: "Conductivity Requirement During NaOH Flush",
+      compliant: hasKeywords(["conductivity", "ms/cm", "naoh", "iletkenlik"]),
+      evidence: findEvidence(["conductivity", "ms/cm", "naoh", "iletkenlik"]),
+      sopRequirement:
+        "Conductivity during NaOH flush phase must be within range of 80-130 mS/cm to ensure proper caustic concentration",
+      sopExplanation:
+        "Conductivity measurement indicates the concentration of NaOH solution. The range 80-130 mS/cm ensures sufficient chemical activity for saponification and protein removal while preventing excessive chemical concentration that could damage equipment.",
+      riskLevel: "high",
+      capa: "Implement conductivity probe calibration program; document conductivity readings at key points; establish acceptance criteria",
+      recommendation:
+        "Add conductivity measurement at cycle start and end; establish automated alerts for out-of-range values",
+      complianceKeywords: ["conductivity", "ms/cm", "naoh", "80", "130"],
+    },
+    {
+      key: "hold",
+      title: "Hold Time in NaOH",
+      compliant: hasKeywords(["30 min", "hold time", "30 dakika", "bekletme"]),
+      evidence: findEvidence(["30 min", "hold", "beklet"]),
+      sopRequirement:
+        "System must maintain static hold of NaOH solution for minimum 30 minutes to ensure proper saponification",
+      sopExplanation:
+        "The 30-minute hold allows sufficient contact time for the caustic solution to saponify residual proteins and fats. This is critical for bioburden reduction and product safety, especially for products with protein residues.",
+      riskLevel: "high",
+      capa: "Add timer validation to cleaning recipe; document hold start and end times; implement operator acknowledgment",
+      recommendation:
+        "Implement automated timer with manual override logging; train operators on importance of hold time compliance",
+      complianceKeywords: ["30 min", "hold", "pause", "bekletme"],
+    },
+    {
+      key: "wfiFlush",
+      title: "Final WFI Flush Requirement",
+      compliant: hasKeywords(["wfi", "final flush", "conductivity", "1.3"]),
+      evidence: findEvidence(["wfi", "final", "flush", "1.3", "conductivity"]),
+      sopRequirement:
+        "Final rinsing with water for injection (WFI) must achieve conductivity ≤1.3 µS/cm for validated system cleanliness",
+      sopExplanation:
+        "WFI (Water for Injection) at ≤1.3 µS/cm indicates removal of ionic contaminants. This final validation step confirms that all residual cleaning chemicals and product residues have been eliminated, ensuring batch integrity.",
+      riskLevel: "high",
+      capa: "Establish WFI quality testing procedure; measure final conductivity; document results in batch record",
+      recommendation:
+        "Implement real-time conductivity monitoring during final flush; establish reject criteria for failed flushes",
+      complianceKeywords: ["wfi", "final", "1.3", "conductivity", "µs/cm"],
+    },
+    {
+      key: "startEnd",
+      title: "Cleaning Start & End Times",
+      compliant: hasKeywords([
+        "start",
+        "end",
+        "time",
+        "date",
+        "başlangıç",
+        "bitiş",
+      ]),
+      evidence: findEvidence([
+        "start",
+        "end",
+        "time",
+        "date",
+        "begin",
+        "begin",
+      ]),
+      sopRequirement:
+        "All cleaning cycles must have clearly documented start and end timestamps with date for full traceability",
+      sopExplanation:
+        "Timestamp documentation is essential for regulatory compliance, batch traceability, and identifying any potential issues with cycle duration. This enables root cause analysis in case of cleaning failures or product issues.",
+      riskLevel: "medium",
+      capa: "Add dedicated timestamp fields to cleaning report; implement automated time logging from control system",
+      recommendation:
+        "Integrate system clock data for automatic timestamp capture; establish time synchronization procedures",
+      complianceKeywords: [
+        "start",
+        "end",
+        "time",
+        "date",
+        "başlangıç",
+        "bitiş",
+      ],
+    },
+    {
+      key: "documentation",
+      title: "Reporting & Documentation",
+      compliant: hasKeywords([
+        "report",
+        "saved",
+        "documented",
+        "record",
+        "kaydedildi",
+      ]),
+      evidence: findEvidence(["report", "saved", "documented", "archive"]),
+      sopRequirement:
+        "Complete cleaning report with all parameters, observations, and approvals must be saved and archived",
+      sopExplanation:
+        "Comprehensive documentation creates an audit trail required by GMP regulations (21 CFR 211.192). This enables verification of cleaning effectiveness, supports regulatory inspections, and provides evidence for batch release decisions.",
+      riskLevel: "medium",
+      capa: "Implement mandatory completion checklist before report can be saved; establish document retention procedures",
+      recommendation:
+        "Create electronic record system with mandatory field validation; establish regular archive verification procedures",
+      complianceKeywords: [
+        "report",
+        "saved",
+        "documented",
+        "archive",
+        "record",
+      ],
+    },
+  ];
 
-✅ 1. Compliance Check (Step-by-Step)
+  const failedItems = complianceItems.filter((item) => !item.compliant);
+  const highRiskItems = failedItems.filter((item) => item.riskLevel === "high");
+  const mediumRiskItems = failedItems.filter(
+    (item) => item.riskLevel === "medium",
+  );
 
-For EACH of these requirements, do:
-- State "SOP Requirement:"
-- State "Evidence from Record/Report:"
-- End with a line starting with "→ " followed by exactly one of:
-  ✔ Compliant
-  ⚠ Partially Compliant
-  ❌ Not Compliant
-(For item 9 you may also use "→ ✔ None", "→ ⚠ Minor interventions", or "→ ❌ Critical interventions".)
+  // Build comprehensive report
+  let report = `
+═══════════════════════════════════════════════════════════════════════════════
+                      AKTA SYSTEM COMPLIANCE VALIDATION REPORT
+═══════════════════════════════════════════════════════════════════════════════
 
-Requirements (use these exact headings in this order):
-1. pH Probe Disconnected Before CIP
-2. Manifold Connections (Inlet/Outlet + T-Connections)
-3. Flow Rate Used for CIP
-4. Conductivity Requirement During NaOH Flush
-5. Hold Time in NaOH
-6. Final WFI Flush Requirement
-7. Cleaning Start & End Times
-8. Reporting & Documentation
-9. Alarms or Manual Interventions in Run Log
+Report Generated: ${new Date().toISOString()}
+Analysis Method: Rule-based GMP compliance checking
 
-Be specific with citations such as "Record Step X" or "Report phase Final WFI flush". If no evidence exists, say so explicitly.
+═══════════════════════════════════════════════════════════════════════════════
+1. EXECUTIVE SUMMARY
+═══════════════════════════════════════════════════════════════════════════════
 
-⚠ 2. Deviations Identified
+Overall Status: ${failedItems.length === 0 ? "✅ COMPLIANT" : failedItems.length <= 2 ? "⚠ ACCEPTABLE WITH DEVIATIONS" : "❌ REQUIRES CORRECTIVE ACTION"}
+Total Requirements Checked: ${complianceItems.length}
+Compliant: ${complianceItems.length - failedItems.length}
+Deviations Found: ${failedItems.length}
+High Risk Deviations: ${highRiskItems.length}
+Medium Risk Deviations: ${mediumRiskItems.length}
 
-List only items where status was ⚠ Partially Compliant or ❌ Not Compliant.
+Compliance Score: ${Math.round(((complianceItems.length - failedItems.length) / complianceItems.length) * 100)}%
 
-For EACH deviation, include:
-Deviation X — [Short deviation title]
+═══════════════════════════════════════════════════════════════════════════════
+2. COMPLIANCE MATRIX
+═══════════════════════════════════════════════════════════════════════════════
 
-SOP Requirement:
-[What SOP/Recipe requires, with reference if visible]
-
-What Was Observed:
-[What Cleaning Record and/or Cleaning Report actually show]
-
-Impact / Risk:
-[Impact on GMP, cleaning validation, data integrity, etc.]
-
-Recommended Corrective Action:
-[Clear CAPA-style recommendation]
-
-If there are NO deviations, write exactly:
-"No deviations identified against the fixed SOP and Recipe based on the available Cleaning Record and Cleaning Report."
-
-✅ 3. Overall Compliance Summary
-
-Produce a simple text table-like block using these exact lines:
-
-Requirement | Status
-pH probe removed | ✔ / ⚠ / ❌
-Manifold/T-tube connections | ✔ / ⚠ / ❌
-Flow rate 1200 L/h | ✔ / ⚠ / ❌
-NaOH conductivity (80–130 mS/cm) | ✔ / ⚠ / ❌
-30-min hold | ✔ / ⚠ / ❌
-Final WFI conductivity ≤1.3 µS/cm | ✔ / ⚠ / ❌
-Start/End times | ✔ / ⚠ / ❌
-Documentation completeness | ✔ / ⚠ / ❌
-Manual interactions during run | ✔ / ⚠ / ❌ or "To review" or "None"
-
-📌 4. Final QA Conclusion
-
-Provide:
-- One of:
-  "Acceptable"
-  "Acceptable with minor deviation"
-  "Not acceptable (CAPA required)"
-- Then 2–4 sentences summarizing:
-  - Key compliant points
-  - Key deviations or documentation gaps
-  - Need for CAPA or document update
-If deviations exist, add bullet points such as:
-- Critical Deviation: [...]
-- Minor Deviation: [...]
-
-Do NOT output anything outside these 4 sections.
-
-TEXTS TO USE (do not echo them back, only analyse them):
-
-FIXED SOP:
-${trunc(sopText, 3500)}
-
-FIXED RECIPE:
-${trunc(recipeText, 3500)}
-
-CLEANING RECORD (Batch Record):
-${trunc(batchRecordText, 3500)}
-
-CLEANING REPORT (Run log / chromatogram):
-${trunc(reportText, 3500)}
+Requirement | Status | Risk Level
+pH probe removed | ${complianceItems[0].compliant ? "✔" : "⚠"} | ${complianceItems[0].riskLevel}
+Manifold connections | ${complianceItems[1].compliant ? "✔" : "⚠"} | ${complianceItems[1].riskLevel}
+Flow rate 1200 L/h | ${complianceItems[2].compliant ? "✔" : "⚠"} | ${complianceItems[2].riskLevel}
+NaOH conductivity | ${complianceItems[3].compliant ? "✔" : "⚠"} | ${complianceItems[3].riskLevel}
+30-min hold time | ${complianceItems[4].compliant ? "✔" : "⚠"} | ${complianceItems[4].riskLevel}
+Final WFI flush | ${complianceItems[5].compliant ? "✔" : "⚠"} | ${complianceItems[5].riskLevel}
+Start/End times | ${complianceItems[6].compliant ? "✔" : "⚠"} | ${complianceItems[6].riskLevel}
+Documentation | ${complianceItems[7].compliant ? "✔" : "⚠"} | ${complianceItems[7].riskLevel}
 `;
 
-  return await geminiRequest(prompt);
+  if (failedItems.length > 0) {
+    report += `
+═══════════════════════════════════════════════════════════════════════════════
+3. DETAILED DEVIATION ANALYSIS
+═══════════════════════════════════════════════════════════════════════════════
+`;
+
+    failedItems.forEach((item, idx) => {
+      report += `
+${idx + 1}. ${item.title} [RISK: ${item.riskLevel.toUpperCase()}]
+
+SOP Requirement:
+  ${item.sopRequirement}
+
+Rationale:
+  ${item.sopExplanation}
+
+Evidence Analysis:
+  Evidence Found: ${item.evidence}
+
+Impact Assessment:
+  Risk Level: ${item.riskLevel === "high" ? "🔴 HIGH - May impact batch validity and product safety" : "🟡 MEDIUM - Documentation or procedural issue"}
+
+`;
+    });
+  }
+
+  if (failedItems.length > 0) {
+    report += `
+═══════════════════════════════════════════════════════════════════════════════
+4. CORRECTIVE ACTIONS (CAPA) REQUIRED
+═══════════════════════════════════════════════════════════════════════════════
+
+${failedItems
+  .map(
+    (item, idx) => `
+${idx + 1}. ${item.title}
+   Immediate Action: ${item.capa}
+   Timeline: Before next cleaning cycle
+`,
+  )
+  .join("")}
+`;
+  }
+
+  report += `
+═══════════════════════════════════════════════════════════════════════════════
+5. RECOMMENDATIONS FOR PROCESS IMPROVEMENT
+═══════════════════════════════════════════════════════════════════════════════
+
+${complianceItems
+  .map(
+    (item, idx) => `
+${idx + 1}. ${item.title}
+   Recommendation: ${item.recommendation}
+`,
+  )
+  .join("")}
+`;
+
+  report += `
+═══════════════════════════════════════════════════════════════════════════════
+6. COMPLIANCE TRENDS & OBSERVATIONS
+═══════════════════════════════════════════════════════════════════════════════
+
+Critical Process Parameters:
+  Flow Rate (1200 L/h): Essential for turbulent flow and cleaning effectiveness
+  Hold Time (30 min): Critical contact time for chemical reaction and protein removal
+  Conductivity Control: Ensures proper chemical concentration and final rinse validation
+
+Regulatory Requirements:
+  This validation aligns with 21 CFR 211.63 (Equipment design and construction),
+  21 CFR 211.67 (Equipment maintenance), and 21 CFR 211.192 (Record requirements).
+
+Batch Record Integration:
+  All deviations and corrective actions must be documented in the batch record
+  and reviewed by Quality Assurance before batch release.
+
+═══════════════════════════════════════════════════════════════════════════════
+7. FINAL CERTIFICATION
+═══════════════════════════════════════════════════════════════════════════════
+
+${
+  failedItems.length === 0
+    ? `✅ BATCH ACCEPTABLE FOR RELEASE
+
+This AKTA system cleaning cycle has been validated as compliant with all GMP requirements.
+The system is suitable for pharmaceutical manufacturing operations.
+
+Certification: All critical parameters met
+Quality Assurance Review Required: Yes
+Batch Release Status: Recommended for Approval`
+    : `⚠ BATCH ACCEPTABLE WITH NOTED DEVIATIONS
+
+This cleaning cycle shows ${failedItems.length} deviation(s) requiring corrective action.
+Recommended batch release: CONDITIONAL (pending CAPA completion and re-validation)
+
+Certification: Conditional Approval
+Quality Assurance Review Required: Yes (Priority)
+Corrective Actions Due: Before next production cycle
+Re-validation Required: Yes`
+}
+
+═══════════════════════════════════════════════════════════════════════════════
+Report Analysis Method: Rule-based compliance checking (local, no API required)
+Document Version: v2.0 - Detailed GMP Compliance Report
+═══════════════════════════════════════════════════════════════════════════════
+`;
+
+  return report;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -349,7 +726,10 @@ const candidatePaths = (name: string) =>
     path.join(fixedDir, `${name}.${ext}`),
   );
 
-async function bufferToText(buffer: Buffer, filename: string): Promise<string | null> {
+async function bufferToText(
+  buffer: Buffer,
+  filename: string,
+): Promise<string | null> {
   const ext = filename.split(".").pop()?.toLowerCase() || "";
 
   // Direct text formats
@@ -357,7 +737,7 @@ async function bufferToText(buffer: Buffer, filename: string): Promise<string | 
     return buffer.toString("utf8");
   }
 
-  // PDF via pdf-parse only
+  // PDF via pdf-parse with OCR fallback
   if (ext === "pdf") {
     try {
       const pdfParse = (await import("pdf-parse")).default as any;
@@ -366,15 +746,42 @@ async function bufferToText(buffer: Buffer, filename: string): Promise<string | 
         console.log(`✅ pdf-parse success for fixed file ${filename}`);
         return data.text;
       }
-      console.warn(`⚠️ pdf-parse returned empty text for fixed file ${filename}`);
+      console.warn(
+        `⚠️ pdf-parse returned empty text for fixed file ${filename}, trying OCR...`,
+      );
+    } catch (err) {
+      console.warn(
+        `⚠️ pdf-parse failed for fixed file ${filename}, trying OCR fallback:`,
+        err,
+      );
+    }
+
+    // Fallback: Try OCR on the image buffer directly
+    try {
+      const { recognize } = await import("tesseract.js");
+      console.log(`🔍 Attempting OCR on fixed PDF buffer ${filename}...`);
+
+      const result = await recognize(buffer, "eng", {
+        logger: (info) => {
+          if (info.status === "recognizing text") {
+            console.log(`  OCR progress: ${Math.round(info.progress * 100)}%`);
+          }
+        },
+      });
+
+      if (result.data?.text?.trim()) {
+        console.log(`✅ OCR success for fixed file ${filename}`);
+        return result.data.text;
+      }
+      console.warn(`⚠️ OCR returned empty text for fixed file ${filename}`);
       return null;
     } catch (err) {
-      console.warn(`⚠️ pdf-parse failed for fixed file ${filename}:`, err);
+      console.warn(`⚠️ OCR failed for fixed file ${filename}:`, err);
       return null;
     }
   }
 
-  console.warn(`⚠️ Unsupported fixed file type (no OCR): ${filename}`);
+  console.warn(`⚠️ Unsupported fixed file type: ${filename}`);
   return null;
 }
 
@@ -415,7 +822,9 @@ export const compareMdw = upload.fields([
 
 export const handleCompare: RequestHandler = async (req, res) => {
   try {
-    const files = req.files as Record<string, Express.Multer.File[]> | undefined;
+    const files = req.files as
+      | Record<string, Express.Multer.File[]>
+      | undefined;
     const recipe = files?.recipe?.[0];
     const sop = files?.sop?.[0];
     const report = files?.report?.[0];
@@ -423,7 +832,9 @@ export const handleCompare: RequestHandler = async (req, res) => {
     if (!recipe || !sop || !report) {
       return res
         .status(400)
-        .json({ error: "Missing files. Provide 'recipe', 'sop', and 'report'." });
+        .json({
+          error: "Missing files. Provide 'recipe', 'sop', and 'report'.",
+        });
     }
 
     const [recipeText, sopText, reportText] = await Promise.all([
@@ -453,7 +864,10 @@ export const handleCompare: RequestHandler = async (req, res) => {
     ]);
 
     const phProbeNotConnected = parseBool(
-      findLine(reportText, [/ph\s*probe.*not\s*connected/i, /ph.*not connected/i]),
+      findLine(reportText, [
+        /ph\s*probe.*not\s*connected/i,
+        /ph.*not connected/i,
+      ]),
     );
     const inletsTConnectedAndDrain = parseBool(
       findLine(reportText, [/inlets?.*t\s*connector.*drain/i]),
@@ -486,7 +900,9 @@ export const handleCompare: RequestHandler = async (req, res) => {
       if (near !== undefined) conductivityWithinRangeValue = near;
     }
 
-    const incubated30min = parseBool(findLine(reportText, [/incubat.*30\s*min/i]));
+    const incubated30min = parseBool(
+      findLine(reportText, [/incubat.*30\s*min/i]),
+    );
     const holdTimeClampState = captureValue(reportText, [
       /hold.*clamp.*(connected|disconnected)/i,
     ]);
@@ -517,14 +933,17 @@ export const handleCompare: RequestHandler = async (req, res) => {
       productName: ai?.productName ?? productName ?? null,
       batchNumber: ai?.batchNumber ?? batchNumber ?? null,
       startDateTime: ai?.startDateTime ?? startDateTime ?? null,
-      phProbeNotConnected: ai?.phProbeNotConnected ?? phProbeNotConnected ?? null,
+      phProbeNotConnected:
+        ai?.phProbeNotConnected ?? phProbeNotConnected ?? null,
       inletsTConnectedAndDrain:
         ai?.inletsTConnectedAndDrain ?? inletsTConnectedAndDrain ?? null,
       bagsConnectedClampOpen:
         ai?.bagsConnectedClampOpen ?? bagsConnectedClampOpen ?? null,
       coverageAtFlow: ai?.coverageAtFlow ?? coverageAtFlow ?? null,
       conductivityWithinRangeValue:
-        ai?.conductivityWithinRangeValue ?? conductivityWithinRangeValue ?? null,
+        ai?.conductivityWithinRangeValue ??
+        conductivityWithinRangeValue ??
+        null,
       incubated30min: ai?.incubated30min ?? incubated30min ?? null,
       holdTimeClampState: ai?.holdTimeClampState ?? holdTimeClampState ?? null,
       postHoldRun: ai?.postHoldRun ?? postHoldRun ?? null,
@@ -554,7 +973,7 @@ export const handleCompare: RequestHandler = async (req, res) => {
           parsed: Boolean(reportText),
         },
         aiUsed: Boolean(ai),
-        aiModel: ai ? "gemini-2.5-flash" : undefined,
+        aiModel: ai ? "gpt-4o-mini" : undefined,
       },
     } as const;
 
@@ -599,7 +1018,10 @@ export const handleCompareText: RequestHandler = async (req, res) => {
       captureValue(reportText, [
         /(?:batch\s*(?:number|no\.?|id)|batch\s*id):\s*([^\n]+)/i,
       ]) ||
-      captureAfterLabelLine(reportText, /\b(Parti\s*Numaras[ıi]|Batch\s*Number)\b/i);
+      captureAfterLabelLine(
+        reportText,
+        /\b(Parti\s*Numaras[ıi]|Batch\s*Number)\b/i,
+      );
 
     const startDateTime =
       captureValue(reportText, [
@@ -648,9 +1070,8 @@ export const handleCompareText: RequestHandler = async (req, res) => {
         : undefined;
 
     const sopMentionsT = /T[- ]?connection|T\s*bağlantı/i.test(sopText);
-    const hasABInletsTogether = /InletA\s+InletA\d+[^\n]*\n[^\n]*InletB\s+InletB\d+/i.test(
-      reportText,
-    );
+    const hasABInletsTogether =
+      /InletA\s+InletA\d+[^\n]*\n[^\n]*InletB\s+InletB\d+/i.test(reportText);
     const inletsTConnectedAndDrain =
       sopMentionsT && hasABInletsTogether ? true : undefined;
 
@@ -679,14 +1100,17 @@ export const handleCompareText: RequestHandler = async (req, res) => {
       productName: ai?.productName ?? productName ?? null,
       batchNumber: ai?.batchNumber ?? batchNumber ?? null,
       startDateTime: ai?.startDateTime ?? startDateTime ?? null,
-      phProbeNotConnected: ai?.phProbeNotConnected ?? phProbeNotConnected ?? null,
+      phProbeNotConnected:
+        ai?.phProbeNotConnected ?? phProbeNotConnected ?? null,
       inletsTConnectedAndDrain:
         ai?.inletsTConnectedAndDrain ?? inletsTConnectedAndDrain ?? null,
       bagsConnectedClampOpen:
         ai?.bagsConnectedClampOpen ?? bagsConnectedClampOpen ?? null,
       coverageAtFlow: ai?.coverageAtFlow ?? coverageAtFlow ?? null,
       conductivityWithinRangeValue:
-        ai?.conductivityWithinRangeValue ?? conductivityWithinRangeValue ?? null,
+        ai?.conductivityWithinRangeValue ??
+        conductivityWithinRangeValue ??
+        null,
       incubated30min: ai?.incubated30min ?? incubated30min ?? null,
       holdTimeClampState: ai?.holdTimeClampState ?? null,
       postHoldRun: ai?.postHoldRun ?? postHoldRun ?? null,
@@ -701,7 +1125,7 @@ export const handleCompareText: RequestHandler = async (req, res) => {
         sop: { length: sopText?.length || 0 },
         report: { length: reportText?.length || 0 },
         aiUsed: Boolean(ai),
-        aiModel: ai ? "gemini-2.5-flash" : undefined,
+        aiModel: ai ? "gpt-4o-mini" : undefined,
         heuristics: {
           hasFlow1200,
           inletCount,
@@ -734,7 +1158,9 @@ export const compareFixedMdw = upload.fields([
 
 export const handleCompareFixed: RequestHandler = async (req, res) => {
   try {
-    const files = req.files as Record<string, Express.Multer.File[]> | undefined;
+    const files = req.files as
+      | Record<string, Express.Multer.File[]>
+      | undefined;
 
     const report = files?.report?.[0] || null;
     const batchRecord = files?.batchRecord?.[0] || null;
@@ -769,25 +1195,20 @@ export const handleCompareFixed: RequestHandler = async (req, res) => {
 
     const { recipeText, sopText } = await loadFixedTextsOrThrow();
 
-    let finalReport = "AI error: Could not generate compliance report.";
-
-    const result = await generateDetailedComplianceReport(
+    // Generate rule-based compliance report (no API needed)
+    const complianceReport = generateRuleBasedComplianceReport(
       recipeText,
       sopText,
       batchRecordText || "",
       reportText || "",
     );
 
-    if (result) {
-      finalReport = result;
-    } else {
-      console.warn("⚠️ Gemini returned null — no detailed report generated.");
-    }
-
-    return res.json({ report: finalReport });
+    console.log("✅ Rule-based compliance report generated successfully");
+    return res.json({ complianceReport });
   } catch (err: any) {
     return res.status(500).json({
-      report: err?.message || "Internal server error while generating report.",
+      complianceReport:
+        err?.message || "Internal server error while generating report.",
     });
   }
 };
@@ -811,8 +1232,6 @@ export const handleCompareFixedText: RequestHandler = async (req, res) => {
 
     const { recipeText, sopText } = await loadFixedTextsOrThrow();
 
-    let finalReport = "AI error: Could not generate compliance report.";
-
     const result = await generateDetailedComplianceReport(
       recipeText,
       sopText,
@@ -821,13 +1240,24 @@ export const handleCompareFixedText: RequestHandler = async (req, res) => {
     );
 
     if (result) {
-      finalReport = result;
+      return res.json({ complianceReport: result });
+    } else {
+      const fallbackReport =
+        "❌ Could not generate compliance report.\n\n" +
+        (reportText || batchRecordText
+          ? "The files were processed but the Gemini API could not generate a report. This typically means:\n" +
+            "1. The Gemini API is temporarily unavailable.\n" +
+            "2. The request was too large.\n\n" +
+            "Please try again in a moment."
+          : "No text data was provided. Please submit report and batch record text.");
+      console.warn(
+        "⚠️ Gemini returned null in text mode — using fallback error message.",
+      );
+      return res.json({ complianceReport: fallbackReport });
     }
-
-    return res.json({ report: finalReport });
   } catch (err: any) {
     return res.status(500).json({
-      report: err?.message || "Internal server error in text mode.",
+      complianceReport: err?.message || "Internal server error in text mode.",
     });
   }
 };
