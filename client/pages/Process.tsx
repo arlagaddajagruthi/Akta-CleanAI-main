@@ -289,8 +289,8 @@ export default function Process() {
     <div className="space-y-8 max-w-5xl">
       <Card>
         <CardHeader>
-          <CardTitle>Preprocessing inputs</CardTitle>
-          <CardDescription>Upload Cleaning report and Batch record. SOP and Recipe are fixed internally.</CardDescription>
+          <CardTitle>AKTA Cleaning Report Processing</CardTitle>
+          <CardDescription>Upload cleaning report and batch record for automated validation pipeline. Fixed SOP and recipe reference standards.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
