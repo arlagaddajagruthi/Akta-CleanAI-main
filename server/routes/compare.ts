@@ -29,7 +29,7 @@ function sha256(buf: Buffer) {
  * - Other image types: OCR via Tesseract (free, no AWS)
  */
 async function fileToText(
-  file?: Express.Multer.File | null,
+  file?: Multer.File | null,
 ): Promise<string | null> {
   if (!file) return null;
 
@@ -824,7 +824,7 @@ export const compareMdw = upload.fields([
 export const handleCompare: RequestHandler = async (req, res) => {
   try {
     const files = req.files as
-      | Record<string, Express.Multer.File[]>
+      | Record<string, Multer.File[]>
       | undefined;
     const recipe = files?.recipe?.[0];
     const sop = files?.sop?.[0];
@@ -1160,7 +1160,7 @@ export const compareFixedMdw = upload.fields([
 export const handleCompareFixed: RequestHandler = async (req, res) => {
   try {
     const files = req.files as
-      | Record<string, Express.Multer.File[]>
+      | Record<string, Multer.File[]>
       | undefined;
 
     const report = files?.report?.[0] || null;
