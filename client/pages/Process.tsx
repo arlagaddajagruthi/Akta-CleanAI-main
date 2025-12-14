@@ -1,5 +1,11 @@
 import { useMutation } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
@@ -19,13 +25,16 @@ function ComplianceReportRenderer({ report }: { report: string }) {
       if (!trimmed) {
         if (currentList.length > 0) {
           elements.push(
-            <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
+            <div
+              key={`list-${elements.length}`}
+              className="space-y-2 ml-2 text-sm"
+            >
               {currentList.map((item, idx) => (
                 <div key={idx} className="text-muted-foreground">
                   {item}
                 </div>
               ))}
-            </div>
+            </div>,
           );
           currentList = [];
         }
@@ -37,13 +46,16 @@ function ComplianceReportRenderer({ report }: { report: string }) {
       } else if (line.startsWith("**") && line.includes("**")) {
         if (currentList.length > 0) {
           elements.push(
-            <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
+            <div
+              key={`list-${elements.length}`}
+              className="space-y-2 ml-2 text-sm"
+            >
               {currentList.map((item, idx) => (
                 <div key={idx} className="text-muted-foreground">
                   {item}
                 </div>
               ))}
-            </div>
+            </div>,
           );
           currentList = [];
         }
@@ -52,20 +64,31 @@ function ComplianceReportRenderer({ report }: { report: string }) {
         if (boldMatch) {
           const before = line.substring(0, line.indexOf("**"));
           const bold = boldMatch[1];
-          const after = line.substring(line.indexOf("**") + 2 + bold.length + 2);
+          const after = line.substring(
+            line.indexOf("**") + 2 + bold.length + 2,
+          );
           elements.push(
-            <p key={`p-${elements.length}`} className="text-sm font-medium mt-2">
+            <p
+              key={`p-${elements.length}`}
+              className="text-sm font-medium mt-2"
+            >
               {before}
               <strong>{bold}</strong>
               {after}
-            </p>
+            </p>,
           );
         }
       } else if (line.startsWith("| ")) {
-        const parts = line.split("|").map(p => p.trim()).filter(p => p);
+        const parts = line
+          .split("|")
+          .map((p) => p.trim())
+          .filter((p) => p);
         if (i === 0 || lines[i - 1].trim().startsWith("|")) {
           elements.push(
-            <div key={`table-${elements.length}`} className="overflow-x-auto mt-3">
+            <div
+              key={`table-${elements.length}`}
+              className="overflow-x-auto mt-3"
+            >
               <table className="w-full text-xs border-collapse">
                 <tbody>
                   <tr className="border-b">
@@ -80,81 +103,107 @@ function ComplianceReportRenderer({ report }: { report: string }) {
                   </tr>
                 </tbody>
               </table>
-            </div>
+            </div>,
           );
         }
       } else if (line.startsWith("# ")) {
         elements.push(
-          <h1 key={`h1-${elements.length}`} className="text-xl font-bold mt-4 mb-2">
+          <h1
+            key={`h1-${elements.length}`}
+            className="text-xl font-bold mt-4 mb-2"
+          >
             {trimmed.replace(/^#+\s+/, "")}
-          </h1>
+          </h1>,
         );
       } else if (line.startsWith("## ")) {
         elements.push(
-          <h2 key={`h2-${elements.length}`} className="text-lg font-semibold mt-3 mb-2">
+          <h2
+            key={`h2-${elements.length}`}
+            className="text-lg font-semibold mt-3 mb-2"
+          >
             {trimmed.replace(/^#+\s+/, "")}
-          </h2>
+          </h2>,
         );
       } else if (line.startsWith("### ")) {
         elements.push(
-          <h3 key={`h3-${elements.length}`} className="text-base font-semibold mt-2 mb-1">
+          <h3
+            key={`h3-${elements.length}`}
+            className="text-base font-semibold mt-2 mb-1"
+          >
             {trimmed.replace(/^#+\s+/, "")}
-          </h3>
+          </h3>,
         );
       } else if (trimmed.match(/^\d+\.\s+/)) {
         if (currentList.length > 0) {
           elements.push(
-            <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
+            <div
+              key={`list-${elements.length}`}
+              className="space-y-2 ml-2 text-sm"
+            >
               {currentList.map((item, idx) => (
                 <div key={idx} className="text-muted-foreground">
                   {item}
                 </div>
               ))}
-            </div>
+            </div>,
           );
           currentList = [];
         }
         elements.push(
           <p key={`p-${elements.length}`} className="text-sm font-medium mt-2">
             {trimmed}
-          </p>
+          </p>,
         );
       } else if (trimmed.match(/^→/)) {
         if (currentList.length > 0) {
           elements.push(
-            <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
+            <div
+              key={`list-${elements.length}`}
+              className="space-y-2 ml-2 text-sm"
+            >
               {currentList.map((item, idx) => (
                 <div key={idx} className="text-muted-foreground">
                   {item}
                 </div>
               ))}
-            </div>
+            </div>,
           );
           currentList = [];
         }
-        const statusClass = trimmed.includes("✔") ? "text-green-700 font-medium" : "text-yellow-700 font-medium";
+        const statusClass = trimmed.includes("✔")
+          ? "text-green-700 font-medium"
+          : "text-yellow-700 font-medium";
         elements.push(
-          <p key={`p-${elements.length}`} className={`text-sm ${statusClass} mt-1`}>
+          <p
+            key={`p-${elements.length}`}
+            className={`text-sm ${statusClass} mt-1`}
+          >
             {trimmed}
-          </p>
+          </p>,
         );
       } else if (trimmed) {
         if (currentList.length > 0) {
           elements.push(
-            <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
+            <div
+              key={`list-${elements.length}`}
+              className="space-y-2 ml-2 text-sm"
+            >
               {currentList.map((item, idx) => (
                 <div key={idx} className="text-muted-foreground">
                   {item}
                 </div>
               ))}
-            </div>
+            </div>,
           );
           currentList = [];
         }
         elements.push(
-          <p key={`p-${elements.length}`} className="text-sm text-muted-foreground mt-1">
+          <p
+            key={`p-${elements.length}`}
+            className="text-sm text-muted-foreground mt-1"
+          >
             {trimmed}
-          </p>
+          </p>,
         );
       }
     }
@@ -167,7 +216,7 @@ function ComplianceReportRenderer({ report }: { report: string }) {
               {item}
             </div>
           ))}
-        </div>
+        </div>,
       );
     }
 
@@ -177,7 +226,8 @@ function ComplianceReportRenderer({ report }: { report: string }) {
   return (
     <div className="space-y-6">
       {sections.map((section, idx) => {
-        const isHeader = section.trim().startsWith("✅") || section.trim().startsWith("⚠");
+        const isHeader =
+          section.trim().startsWith("✅") || section.trim().startsWith("⚠");
         const icon = section.trim().startsWith("✅") ? "✅" : "⚠️";
         const title = section
           .split("\n")[0]
@@ -188,7 +238,9 @@ function ComplianceReportRenderer({ report }: { report: string }) {
           <div
             key={idx}
             className={`border rounded-lg p-4 ${
-              section.trim().startsWith("✅") ? "bg-green-50 border-green-200" : "bg-yellow-50 border-yellow-200"
+              section.trim().startsWith("✅")
+                ? "bg-green-50 border-green-200"
+                : "bg-yellow-50 border-yellow-200"
             }`}
           >
             {isHeader && (
@@ -197,9 +249,7 @@ function ComplianceReportRenderer({ report }: { report: string }) {
                 <h3 className="font-semibold text-sm">{title}</h3>
               </div>
             )}
-            <div className="space-y-2">
-              {renderContent(section)}
-            </div>
+            <div className="space-y-2">{renderContent(section)}</div>
           </div>
         );
       })}
@@ -208,7 +258,12 @@ function ComplianceReportRenderer({ report }: { report: string }) {
 }
 
 export default function Process() {
-  const { selectedHistory, setHistory: setContextHistory, onNewSession, resetTrigger } = useOutletContext<any>();
+  const {
+    selectedHistory,
+    setHistory: setContextHistory,
+    onNewSession,
+    resetTrigger,
+  } = useOutletContext<any>();
   const [report, setReport] = useState<File | null>(null);
   const [batchRecord, setBatchRecord] = useState<File | null>(null);
   const [view, setView] = useState<any>(null);
@@ -260,7 +315,10 @@ export default function Process() {
       const fd = new FormData();
       if (report) fd.append("report", report);
       if (batchRecord) fd.append("batchRecord", batchRecord);
-      const res = await fetch("/api/compare-fixed", { method: "POST", body: fd });
+      const res = await fetch("/api/compare-fixed", {
+        method: "POST",
+        body: fd,
+      });
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
       return (await res.json()) as any;
     },
@@ -300,7 +358,10 @@ export default function Process() {
         <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <div>
             <CardTitle>AKTA Cleaning Report Processing</CardTitle>
-            <CardDescription>Upload cleaning report and batch record for automated validation pipeline. Fixed SOP and recipe reference standards.</CardDescription>
+            <CardDescription>
+              Upload cleaning report and batch record for automated validation
+              pipeline. Fixed SOP and recipe reference standards.
+            </CardDescription>
           </div>
           <Button
             onClick={handleNewSession}
@@ -313,34 +374,47 @@ export default function Process() {
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label className="block text-sm font-medium">Cleaning report (file)</label>
+            <label className="block text-sm font-medium">
+              Cleaning report (file)
+            </label>
             <input
               type="file"
               accept=".pdf,.txt,.png,.jpg,.jpeg,.tif,.tiff"
               onChange={(e) => setReport(e.target.files?.[0] ?? null)}
               className="mt-2 block w-full text-sm file:mr-3 file:rounded-md file:border file:bg-primary/10 file:px-3 file:py-1.5 file:text-primary"
             />
-            <p className="mt-1 text-xs text-muted-foreground truncate">{report?.name || "No file selected"}</p>
+            <p className="mt-1 text-xs text-muted-foreground truncate">
+              {report?.name || "No file selected"}
+            </p>
           </div>
 
           <div className="sm:col-span-2">
-            <label className="block text-sm font-medium">Batch record (file)</label>
+            <label className="block text-sm font-medium">
+              Batch record (file)
+            </label>
             <input
               type="file"
               accept=".pdf,.txt,.png,.jpg,.jpeg,.tif,.tiff"
               onChange={(e) => setBatchRecord(e.target.files?.[0] ?? null)}
               className="mt-2 block w-full text-sm file:mr-3 file:rounded-md file:border file:bg-primary/10 file:px-3 file:py-1.5 file:text-primary"
             />
-            <p className="mt-1 text-xs text-muted-foreground truncate">{batchRecord?.name || "No file selected"}</p>
+            <p className="mt-1 text-xs text-muted-foreground truncate">
+              {batchRecord?.name || "No file selected"}
+            </p>
           </div>
 
-
           <div className="sm:col-span-2">
-            <Button disabled={!canRun || mutation.isPending} onClick={() => mutation.mutate()}>
+            <Button
+              disabled={!canRun || mutation.isPending}
+              onClick={() => mutation.mutate()}
+            >
               {mutation.isPending ? "Processing…" : "Run comparison"}
             </Button>
             {mutation.isError && (
-              <p className="mt-2 text-sm text-destructive">Failed to process. {String((mutation.error as any)?.message || "")}</p>
+              <p className="mt-2 text-sm text-destructive">
+                Failed to process.{" "}
+                {String((mutation.error as any)?.message || "")}
+              </p>
             )}
           </div>
         </CardContent>
@@ -350,7 +424,10 @@ export default function Process() {
         <Card>
           <CardHeader>
             <CardTitle>Pipeline Analysis: Report → Batch Record</CardTitle>
-            <CardDescription>Automated compliance validation comparing cleaning report against fixed SOP and recipe standards with deviation tracking.</CardDescription>
+            <CardDescription>
+              Automated compliance validation comparing cleaning report against
+              fixed SOP and recipe standards with deviation tracking.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ComplianceReportRenderer report={view.complianceReport} />
@@ -362,38 +439,82 @@ export default function Process() {
         <Card>
           <CardHeader>
             <CardTitle>Pipeline Validation Results</CardTitle>
-            <CardDescription>Deviation analysis categorized by error type for batch record correlation and corrective actions.</CardDescription>
+            <CardDescription>
+              Deviation analysis categorized by error type for batch record
+              correlation and corrective actions.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            {view.compliance.deviations && view.compliance.deviations.length > 0 ? (
+            {view.compliance.deviations &&
+            view.compliance.deviations.length > 0 ? (
               <>
-                {["operator_error", "document_error", "system_error", "documentation_gap"].map((category) => {
-                  const items = view.compliance.deviations.filter((d: any) => d.category === category);
+                {[
+                  "operator_error",
+                  "document_error",
+                  "system_error",
+                  "documentation_gap",
+                ].map((category) => {
+                  const items = view.compliance.deviations.filter(
+                    (d: any) => d.category === category,
+                  );
                   if (items.length === 0) return null;
 
-                  const categoryLabels: Record<string, { title: string; icon: string; desc: string }> = {
-                    "operator_error": { title: "Operator Errors", icon: "👤", desc: "Actions/decisions deviating from SOP" },
-                    "document_error": { title: "Document Errors", icon: "📄", desc: "Inconsistencies in fixed documentation" },
-                    "system_error": { title: "System/Data Errors", icon: "⚙️", desc: "Missing or invalid equipment/system data" },
-                    "documentation_gap": { title: "Documentation Gaps", icon: "📝", desc: "Missing recorded information" },
+                  const categoryLabels: Record<
+                    string,
+                    { title: string; icon: string; desc: string }
+                  > = {
+                    operator_error: {
+                      title: "Operator Errors",
+                      icon: "👤",
+                      desc: "Actions/decisions deviating from SOP",
+                    },
+                    document_error: {
+                      title: "Document Errors",
+                      icon: "📄",
+                      desc: "Inconsistencies in fixed documentation",
+                    },
+                    system_error: {
+                      title: "System/Data Errors",
+                      icon: "⚙️",
+                      desc: "Missing or invalid equipment/system data",
+                    },
+                    documentation_gap: {
+                      title: "Documentation Gaps",
+                      icon: "📝",
+                      desc: "Missing recorded information",
+                    },
                   };
 
                   const info = categoryLabels[category];
                   return (
-                    <div key={category} className="border rounded-lg p-4 bg-muted/50">
+                    <div
+                      key={category}
+                      className="border rounded-lg p-4 bg-muted/50"
+                    >
                       <div className="flex items-center gap-2 mb-3">
                         <span className="text-xl">{info.icon}</span>
                         <div>
-                          <h4 className="font-semibold text-sm">{info.title}</h4>
-                          <p className="text-xs text-muted-foreground">{info.desc}</p>
+                          <h4 className="font-semibold text-sm">
+                            {info.title}
+                          </h4>
+                          <p className="text-xs text-muted-foreground">
+                            {info.desc}
+                          </p>
                         </div>
                       </div>
                       <div className="space-y-2">
                         {items.map((d: any, idx: number) => (
-                          <div key={idx} className="text-sm bg-white rounded p-2 border-l-2 border-yellow-500">
+                          <div
+                            key={idx}
+                            className="text-sm bg-white rounded p-2 border-l-2 border-yellow-500"
+                          >
                             <p className="font-medium">{d.title}</p>
-                            <p className="text-xs text-muted-foreground mt-1">{d.detail}</p>
-                            <p className="text-xs text-muted-foreground mt-1">Source: {d.source}</p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {d.detail}
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Source: {d.source}
+                            </p>
                           </div>
                         ))}
                       </div>
@@ -407,7 +528,6 @@ export default function Process() {
           </CardContent>
         </Card>
       )}
-
     </div>
   );
 }
