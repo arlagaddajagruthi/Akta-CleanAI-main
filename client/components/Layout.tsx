@@ -102,7 +102,7 @@ export default function Layout() {
           </div>
         </header>
         <main className="container py-10">
-          <Outlet context={{ selectedHistory, setHistory, onNewSession: handleNewSession }} />
+          <Outlet context={{ ...contextValue, resetTrigger }} />
         </main>
         <footer className="border-t">
           <div className="container py-8 text-sm text-muted-foreground flex items-center justify-between">
