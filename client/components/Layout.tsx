@@ -18,10 +18,18 @@ interface HistoryItem {
   data: any;
 }
 
+interface OutletContextValue {
+  selectedHistory: HistoryItem | null;
+  setHistory: (history: HistoryItem[]) => void;
+  onNewSession: () => void;
+  triggerProcessReset: () => void;
+}
+
 export default function Layout() {
   const location = useLocation();
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [selectedHistory, setSelectedHistory] = useState<HistoryItem | null>(null);
+  const [resetTrigger, setResetTrigger] = useState<number>(0);
 
   useEffect(() => {
     try {
@@ -42,6 +50,14 @@ export default function Layout() {
 
   const handleNewSession = () => {
     setSelectedHistory(null);
+    setResetTrigger(prev => prev + 1);
+  };
+
+  const contextValue: OutletContextValue = {
+    selectedHistory,
+    setHistory,
+    onNewSession: handleNewSession,
+    triggerProcessReset: handleNewSession,
   };
 
   return (
