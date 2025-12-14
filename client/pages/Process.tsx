@@ -131,7 +131,7 @@ export default function Process() {
             <CardDescription>Focused compliance against Cleaning Recipe and SOP with deviations and CAPA.</CardDescription>
           </CardHeader>
           <CardContent>
-            <pre className="rounded-md bg-muted p-4 text-xs whitespace-pre-wrap">{view.complianceReport}</pre>
+            <ComplianceReportRenderer report={view.complianceReport} />
           </CardContent>
         </Card>
       )}
