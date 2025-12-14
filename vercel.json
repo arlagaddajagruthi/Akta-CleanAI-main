@@ -1,17 +1,8 @@
 {
-  "version": 2,
+  "buildCommand": "pnpm build",
   "outputDirectory": "dist/spa",
-  "builds": [
-    {
-      "src": "server/index.ts",
-      "use": "@vercel/node"
-    }
-  ],
+  "framework": null,
   "routes": [
-    {
-      "src": "/api/(.*)",
-      "dest": "server/index.ts"
-    },
     {
       "src": "/(.*)",
       "dest": "/index.html"
