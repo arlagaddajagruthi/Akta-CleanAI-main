@@ -1225,7 +1225,7 @@ export const handleCompareFixedText: RequestHandler = async (req, res) => {
 
     const { recipeText, sopText } = await loadFixedTextsOrThrow();
 
-    const result = await generateDetailedComplianceReport(
+    const result = await generateRuleBasedComplianceReport(
       recipeText,
       sopText,
       batchRecordText || "",
