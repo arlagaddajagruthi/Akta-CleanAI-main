@@ -208,7 +208,7 @@ function ComplianceReportRenderer({ report }: { report: string }) {
 }
 
 export default function Process() {
-  const { selectedHistory, setHistory: setContextHistory, onNewSession } = useOutletContext<any>();
+  const { selectedHistory, setHistory: setContextHistory, onNewSession, resetTrigger } = useOutletContext<any>();
   const [report, setReport] = useState<File | null>(null);
   const [batchRecord, setBatchRecord] = useState<File | null>(null);
   const [view, setView] = useState<any>(null);
@@ -221,6 +221,15 @@ export default function Process() {
     mutation.reset();
     if (onNewSession) onNewSession();
   };
+
+  useEffect(() => {
+    if (resetTrigger !== undefined && resetTrigger > 0) {
+      setReport(null);
+      setBatchRecord(null);
+      setView(null);
+      mutation.reset();
+    }
+  }, [resetTrigger]);
 
   const canRun = useMemo(() => {
     return Boolean(report && batchRecord);
