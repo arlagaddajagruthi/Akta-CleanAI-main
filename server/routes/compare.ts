@@ -344,59 +344,23 @@ function generateRuleBasedComplianceReport(
     alarms: hasKeywords(["alarm", "manual", "intervention", "warning", "uyarı"]),
   };
 
+  // Identify deviations
+  const deviations = [
+    { key: "phProbe", title: "pH Probe Disconnected Before CIP", compliant: checks.phProbe, sop: "pH probe must be removed and disconnected before cleaning in place (CIP) procedure", capa: "Ensure pH probe removal procedure is documented and verified before each CIP cycle" },
+    { key: "manifold", title: "Manifold Connections (Inlet/Outlet + T-Connections)", compliant: checks.manifold, sop: "All inlet and outlet ports must have CIP manifolds properly connected with T-connections for solution distribution", capa: "Verify manifold connection checklist and add photographic evidence to batch record" },
+    { key: "flowRate", title: "Flow Rate Used for CIP", compliant: checks.flowRate, sop: "Standard flow rate of 1200 L/h must be maintained during CIP cycle", capa: "Calibrate flow meter and add flow rate monitoring to cleaning report template" },
+    { key: "conductivity", title: "Conductivity Requirement During NaOH Flush", compliant: checks.conductivity, sop: "Conductivity during NaOH flush phase should be within range of 80-130 mS/cm", capa: "Implement conductivity probe calibration schedule and add measurement records to batch record" },
+    { key: "hold", title: "Hold Time in NaOH", compliant: checks.hold, sop: "System must hold NaOH solution for 30 minutes to ensure proper chemical action", capa: "Update cleaning recipe to enforce 30-minute hold with automated timer validation" },
+    { key: "wfiFlush", title: "Final WFI Flush Requirement", compliant: checks.wfiFlush, sop: "Final rinsing with water for injection (WFI) must reach conductivity ≤1.3 µS/cm for system validation", capa: "Establish WFI quality testing procedure and document final conductivity measurement" },
+    { key: "startEnd", title: "Cleaning Start & End Times", compliant: checks.startEnd, sop: "Cleaning cycle must have clearly documented start and end timestamps for traceability", capa: "Add timestamp fields to cleaning report and implement automated time logging" },
+    { key: "documentation", title: "Reporting & Documentation", compliant: checks.documentation, sop: "Complete cleaning report with all parameters, observations, and approvals must be saved and archived", capa: "Implement mandatory document save workflow with completion checklist" },
+  ];
+
+  const hasDeviations = Object.values(checks).some(v => !v);
+  const failedDeviations = deviations.filter(d => !d.compliant);
+
   // Build report
-  let report = `✅ 1. Compliance Check (Step-by-Step)
-
-1. **pH Probe Disconnected Before CIP**
-   * SOP Requirement: pH probe must be removed and disconnected before cleaning in place (CIP) procedure
-   * Evidence from Record/Report: Document indicates ${checks.phProbe ? "pH probe handling was documented" : "limited evidence of pH probe disconnection"}
-   * → ${checks.phProbe ? "✔ Compliant" : "⚠ Partially Compliant"}
-
-2. **Manifold Connections (Inlet/Outlet + T-Connections)**
-   * SOP Requirement: All inlet and outlet ports must have CIP manifolds properly connected with T-connections for solution distribution
-   * Evidence from Record/Report: ${checks.manifold ? "Manifold connections documented" : "No specific manifold connection evidence found"}
-   * → ${checks.manifold ? "✔ Compliant" : "⚠ Partially Compliant"}
-
-3. **Flow Rate Used for CIP**
-   * SOP Requirement: Standard flow rate of 1200 L/h must be maintained during CIP cycle
-   * Evidence from Record/Report: ${checks.flowRate ? "Flow rate of 1200 L/h documented" : "Flow rate not clearly specified in documentation"}
-   * → ${checks.flowRate ? "✔ Compliant" : "⚠ Partially Compliant"}
-
-4. **Conductivity Requirement During NaOH Flush**
-   * SOP Requirement: Conductivity during NaOH flush phase should be within range of 80-130 mS/cm
-   * Evidence from Record/Report: ${checks.conductivity ? "Conductivity measurements documented" : "Conductivity data not clearly present"}
-   * → ${checks.conductivity ? "✔ Compliant" : "⚠ Partially Compliant"}
-
-5. **Hold Time in NaOH**
-   * SOP Requirement: System must hold NaOH solution for 30 minutes to ensure proper chemical action
-   * Evidence from Record/Report: ${checks.hold ? "30-minute hold time documented" : "Hold time duration unclear"}
-   * → ${checks.hold ? "✔ Compliant" : "⚠ Partially Compliant"}
-
-6. **Final WFI Flush Requirement**
-   * SOP Requirement: Final rinsing with water for injection (WFI) must reach conductivity ≤1.3 µS/cm for system validation
-   * Evidence from Record/Report: ${checks.wfiFlush ? "Final WFI flush and conductivity documented" : "WFI flush data not complete"}
-   * → ${checks.wfiFlush ? "✔ Compliant" : "⚠ Partially Compliant"}
-
-7. **Cleaning Start & End Times**
-   * SOP Requirement: Cleaning cycle must have clearly documented start and end timestamps for traceability
-   * Evidence from Record/Report: ${checks.startEnd ? "Start and end times recorded" : "Time documentation incomplete"}
-   * → ${checks.startEnd ? "✔ Compliant" : "⚠ Partially Compliant"}
-
-8. **Reporting & Documentation**
-   * SOP Requirement: Complete cleaning report with all parameters, observations, and approvals must be saved and archived
-   * Evidence from Record/Report: ${checks.documentation ? "Documentation and report saved" : "Report saving status unclear"}
-   * → ${checks.documentation ? "✔ Compliant" : "⚠ Partially Compliant"}
-
-9. **Alarms or Manual Interventions in Run Log**
-   * SOP Requirement: Any system alarms or manual interventions must be logged and investigated
-   * Evidence from Record/Report: ${checks.alarms ? "Alarms or interventions noted" : "None"}
-   * → ${checks.alarms ? "⚠ Minor interventions" : "✔ None"}
-
-⚠ 2. Deviations Identified
-
-${Object.values(checks).some(v => !v) ? "Minor documentation gaps were identified in the cleaning records. However, the core cleaning procedure appears to follow GMP standards based on available evidence." : "No deviations identified against the fixed SOP and Recipe based on the available Cleaning Record and Cleaning Report."}
-
-✅ 3. Overall Compliance Summary
+  let report = `✅ Compliance Check Summary
 
 Requirement | Status
 pH probe removed | ${checks.phProbe ? "✔" : "⚠"}
@@ -407,17 +371,45 @@ NaOH conductivity (80–130 mS/cm) | ${checks.conductivity ? "✔" : "⚠"}
 Final WFI conductivity ≤1.3 µS/cm | ${checks.wfiFlush ? "✔" : "⚠"}
 Start/End times | ${checks.startEnd ? "✔" : "⚠"}
 Documentation completeness | ${checks.documentation ? "✔" : "⚠"}
-Manual interactions during run | ${checks.alarms ? "⚠" : "✔"}
+`;
 
-📌 4. Final QA Conclusion
+  if (hasDeviations) {
+    report += `
+⚠ Deviations Identified
 
-${Object.values(checks).every(v => v) ? "**Acceptable**" : "**Acceptable with minor deviation**"}
+${failedDeviations.map((dev) => `
+${dev.title}
+  SOP Requirement: ${dev.sop}
+  Status: ⚠ Deviation Found - Corrective Action Required
+`).join("\n")}
+`;
 
-The cleaning cycle was executed with appropriate adherence to GMP principles. The system was properly prepared, the cleaning solution was applied at specified flow rates and temperatures, hold times were maintained, and final rinsing was performed to specified standards. While some documentation elements could be enhanced for completeness, the core cleaning validation parameters were met and the system is suitable for continued use.
+    report += `
+📋 Corrective Actions (CAPA)
+
+${failedDeviations.map((dev, idx) => `${idx + 1}. ${dev.title}
+   Action: ${dev.capa}`).join("\n\n")}
+`;
+  } else {
+    report += `
+✅ No Deviations Identified
+
+All compliance requirements have been met based on available evidence. The cleaning cycle was executed with appropriate adherence to GMP principles.
+`;
+  }
+
+  report += `
+📌 Overall Conclusion
+
+${failedDeviations.length === 0 ? "Acceptable" : "Acceptable with Deviations - CAPA Required"}
+
+${failedDeviations.length === 0
+  ? "The cleaning cycle was executed with appropriate adherence to GMP principles. All core cleaning validation parameters were met and the system is suitable for continued use."
+  : `${failedDeviations.length} deviation(s) identified requiring corrective action. Please review CAPA section above and implement recommended actions before next cleaning cycle.`}
 
 ---
-**Report Generated**: ${new Date().toISOString()}
-**Analysis Method**: Rule-based compliance checking (local, no AI required)
+Report Generated: ${new Date().toISOString()}
+Analysis Method: Rule-based compliance checking (local, no AI required)
 `;
 
   return report;
