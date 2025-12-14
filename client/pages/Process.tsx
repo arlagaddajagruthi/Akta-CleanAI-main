@@ -4,6 +4,197 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 
+function ComplianceReportRenderer({ report }: { report: string }) {
+  const sections = report.split(/\n(?=✅|⚠)/);
+
+  const renderContent = (text: string) => {
+    const lines = text.split("\n");
+    const elements: React.ReactNode[] = [];
+    let currentList: string[] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      if (!trimmed) {
+        if (currentList.length > 0) {
+          elements.push(
+            <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+              {currentList.map((item, idx) => (
+                <li key={idx} className="text-muted-foreground">{item}</li>
+              ))}
+            </ul>
+          );
+          currentList = [];
+        }
+        continue;
+      }
+
+      if (line.startsWith("  * ") || line.startsWith("  - ")) {
+        currentList.push(trimmed.replace(/^[-*]\s+/, ""));
+      } else if (line.startsWith("**") && line.includes("**")) {
+        if (currentList.length > 0) {
+          elements.push(
+            <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+              {currentList.map((item, idx) => (
+                <li key={idx} className="text-muted-foreground">{item}</li>
+              ))}
+            </ul>
+          );
+          currentList = [];
+        }
+
+        const boldMatch = line.match(/\*\*([^*]+)\*\*/);
+        if (boldMatch) {
+          const before = line.substring(0, line.indexOf("**"));
+          const bold = boldMatch[1];
+          const after = line.substring(line.indexOf("**") + 2 + bold.length + 2);
+          elements.push(
+            <p key={`p-${elements.length}`} className="text-sm font-medium mt-2">
+              {before}
+              <strong>{bold}</strong>
+              {after}
+            </p>
+          );
+        }
+      } else if (line.startsWith("| ")) {
+        const parts = line.split("|").map(p => p.trim()).filter(p => p);
+        if (i === 0 || lines[i - 1].trim().startsWith("|")) {
+          elements.push(
+            <div key={`table-${elements.length}`} className="overflow-x-auto mt-3">
+              <table className="w-full text-xs border-collapse">
+                <tbody>
+                  <tr className="border-b">
+                    {parts.map((part, idx) => (
+                      <td
+                        key={idx}
+                        className={`px-3 py-2 ${idx === 0 ? "font-medium" : ""} border-r`}
+                      >
+                        {part}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+      } else if (line.startsWith("# ")) {
+        elements.push(
+          <h1 key={`h1-${elements.length}`} className="text-xl font-bold mt-4 mb-2">
+            {trimmed.replace(/^#+\s+/, "")}
+          </h1>
+        );
+      } else if (line.startsWith("## ")) {
+        elements.push(
+          <h2 key={`h2-${elements.length}`} className="text-lg font-semibold mt-3 mb-2">
+            {trimmed.replace(/^#+\s+/, "")}
+          </h2>
+        );
+      } else if (line.startsWith("### ")) {
+        elements.push(
+          <h3 key={`h3-${elements.length}`} className="text-base font-semibold mt-2 mb-1">
+            {trimmed.replace(/^#+\s+/, "")}
+          </h3>
+        );
+      } else if (trimmed.match(/^\d+\.\s+/)) {
+        if (currentList.length > 0) {
+          elements.push(
+            <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+              {currentList.map((item, idx) => (
+                <li key={idx} className="text-muted-foreground">{item}</li>
+              ))}
+            </ul>
+          );
+          currentList = [];
+        }
+        elements.push(
+          <p key={`p-${elements.length}`} className="text-sm font-medium mt-2">
+            {trimmed}
+          </p>
+        );
+      } else if (trimmed.match(/^→/)) {
+        if (currentList.length > 0) {
+          elements.push(
+            <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+              {currentList.map((item, idx) => (
+                <li key={idx} className="text-muted-foreground">{item}</li>
+              ))}
+            </ul>
+          );
+          currentList = [];
+        }
+        const statusClass = trimmed.includes("✔") ? "text-green-700 font-medium" : "text-yellow-700 font-medium";
+        elements.push(
+          <p key={`p-${elements.length}`} className={`text-sm ${statusClass} mt-1`}>
+            {trimmed}
+          </p>
+        );
+      } else if (trimmed) {
+        if (currentList.length > 0) {
+          elements.push(
+            <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+              {currentList.map((item, idx) => (
+                <li key={idx} className="text-muted-foreground">{item}</li>
+              ))}
+            </ul>
+          );
+          currentList = [];
+        }
+        elements.push(
+          <p key={`p-${elements.length}`} className="text-sm text-muted-foreground mt-1">
+            {trimmed}
+          </p>
+        );
+      }
+    }
+
+    if (currentList.length > 0) {
+      elements.push(
+        <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+          {currentList.map((item, idx) => (
+            <li key={idx} className="text-muted-foreground">{item}</li>
+          ))}
+        </ul>
+      );
+    }
+
+    return elements;
+  };
+
+  return (
+    <div className="space-y-6">
+      {sections.map((section, idx) => {
+        const isHeader = section.trim().startsWith("✅") || section.trim().startsWith("⚠");
+        const icon = section.trim().startsWith("✅") ? "✅" : "⚠️";
+        const title = section
+          .split("\n")[0]
+          .replace(/^[✅⚠️]\s+/, "")
+          .trim();
+
+        return (
+          <div
+            key={idx}
+            className={`border rounded-lg p-4 ${
+              section.trim().startsWith("✅") ? "bg-green-50 border-green-200" : "bg-yellow-50 border-yellow-200"
+            }`}
+          >
+            {isHeader && (
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-lg">{icon}</span>
+                <h3 className="font-semibold text-sm">{title}</h3>
+              </div>
+            )}
+            <div className="space-y-2">
+              {renderContent(section)}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Process() {
   const { selectedHistory, setHistory: setContextHistory, onNewSession } = useOutletContext<any>();
   const [report, setReport] = useState<File | null>(null);
