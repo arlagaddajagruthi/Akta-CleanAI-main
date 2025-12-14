@@ -342,8 +342,8 @@ export default function Process() {
       {view && view.compliance && (
         <Card>
           <CardHeader>
-            <CardTitle>Gaps by Error Category</CardTitle>
-            <CardDescription>Deviations categorized by error type for targeted corrective actions.</CardDescription>
+            <CardTitle>Pipeline Validation Results</CardTitle>
+            <CardDescription>Deviation analysis categorized by error type for batch record correlation and corrective actions.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             {view.compliance.deviations && view.compliance.deviations.length > 0 ? (
