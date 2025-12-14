@@ -297,9 +297,19 @@ export default function Process() {
   return (
     <div className="space-y-8 max-w-5xl">
       <Card>
-        <CardHeader>
-          <CardTitle>AKTA Cleaning Report Processing</CardTitle>
-          <CardDescription>Upload cleaning report and batch record for automated validation pipeline. Fixed SOP and recipe reference standards.</CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <div>
+            <CardTitle>AKTA Cleaning Report Processing</CardTitle>
+            <CardDescription>Upload cleaning report and batch record for automated validation pipeline. Fixed SOP and recipe reference standards.</CardDescription>
+          </div>
+          <Button
+            onClick={handleNewSession}
+            variant="outline"
+            size="sm"
+            className="whitespace-nowrap"
+          >
+            New Session
+          </Button>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
