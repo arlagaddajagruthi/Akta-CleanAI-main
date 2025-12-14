@@ -19,11 +19,13 @@ function ComplianceReportRenderer({ report }: { report: string }) {
       if (!trimmed) {
         if (currentList.length > 0) {
           elements.push(
-            <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+            <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
               {currentList.map((item, idx) => (
-                <li key={idx} className="text-muted-foreground">{item}</li>
+                <div key={idx} className="text-muted-foreground">
+                  {item}
+                </div>
               ))}
-            </ul>
+            </div>
           );
           currentList = [];
         }
@@ -35,11 +37,13 @@ function ComplianceReportRenderer({ report }: { report: string }) {
       } else if (line.startsWith("**") && line.includes("**")) {
         if (currentList.length > 0) {
           elements.push(
-            <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+            <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
               {currentList.map((item, idx) => (
-                <li key={idx} className="text-muted-foreground">{item}</li>
+                <div key={idx} className="text-muted-foreground">
+                  {item}
+                </div>
               ))}
-            </ul>
+            </div>
           );
           currentList = [];
         }
@@ -100,11 +104,13 @@ function ComplianceReportRenderer({ report }: { report: string }) {
       } else if (trimmed.match(/^\d+\.\s+/)) {
         if (currentList.length > 0) {
           elements.push(
-            <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+            <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
               {currentList.map((item, idx) => (
-                <li key={idx} className="text-muted-foreground">{item}</li>
+                <div key={idx} className="text-muted-foreground">
+                  {item}
+                </div>
               ))}
-            </ul>
+            </div>
           );
           currentList = [];
         }
@@ -116,11 +122,13 @@ function ComplianceReportRenderer({ report }: { report: string }) {
       } else if (trimmed.match(/^→/)) {
         if (currentList.length > 0) {
           elements.push(
-            <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+            <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
               {currentList.map((item, idx) => (
-                <li key={idx} className="text-muted-foreground">{item}</li>
+                <div key={idx} className="text-muted-foreground">
+                  {item}
+                </div>
               ))}
-            </ul>
+            </div>
           );
           currentList = [];
         }
@@ -133,11 +141,13 @@ function ComplianceReportRenderer({ report }: { report: string }) {
       } else if (trimmed) {
         if (currentList.length > 0) {
           elements.push(
-            <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+            <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
               {currentList.map((item, idx) => (
-                <li key={idx} className="text-muted-foreground">{item}</li>
+                <div key={idx} className="text-muted-foreground">
+                  {item}
+                </div>
               ))}
-            </ul>
+            </div>
           );
           currentList = [];
         }
@@ -151,11 +161,13 @@ function ComplianceReportRenderer({ report }: { report: string }) {
 
     if (currentList.length > 0) {
       elements.push(
-        <ul key={`list-${elements.length}`} className="list-disc list-inside space-y-1 ml-2 text-sm">
+        <div key={`list-${elements.length}`} className="space-y-2 ml-2 text-sm">
           {currentList.map((item, idx) => (
-            <li key={idx} className="text-muted-foreground">{item}</li>
+            <div key={idx} className="text-muted-foreground">
+              {item}
+            </div>
           ))}
-        </ul>
+        </div>
       );
     }
 
