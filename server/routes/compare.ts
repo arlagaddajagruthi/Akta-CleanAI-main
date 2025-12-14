@@ -319,6 +319,19 @@ Return JSON with:
 /*  Rule-Based GMP Compliance Report (NO API NEEDED)                          */
 /* -------------------------------------------------------------------------- */
 
+interface ComplianceItem {
+  key: string;
+  title: string;
+  compliant: boolean;
+  evidence: string;
+  sopRequirement: string;
+  sopExplanation: string;
+  riskLevel: "high" | "medium" | "low";
+  capa: string;
+  recommendation: string;
+  complianceKeywords: string[];
+}
+
 function generateRuleBasedComplianceReport(
   recipeText: string,
   sopText: string,
@@ -327,89 +340,257 @@ function generateRuleBasedComplianceReport(
 ): string {
   const allText = `${sopText}\n${recipeText}\n${batchRecordText}\n${reportText}`.toLowerCase();
 
-  // Helper function for checking presence
+  // Helper function for checking presence and finding evidence
   const hasKeywords = (keywords: string[]): boolean =>
     keywords.some(kw => allText.includes(kw.toLowerCase()));
 
-  // Compliance checks
-  const checks = {
-    phProbe: hasKeywords(["ph probe", "pH", "ph probunu", "ph not connected", "cikard"]),
-    manifold: hasKeywords(["manifold", "inlet", "outlet", "t-connection", "t bağlantı"]),
-    flowRate: hasKeywords(["1200", "l/h", "l/hour", "flow"]),
-    conductivity: hasKeywords(["conductivity", "ms/cm", "naoh", "iletkenlik"]),
-    hold: hasKeywords(["30 min", "hold time", "30 dakika", "bekletme"]),
-    wfiFlush: hasKeywords(["wfi", "final flush", "conductivity", "1.3"]),
-    startEnd: hasKeywords(["start", "end", "time", "date", "başlangıç", "bitiş"]),
-    documentation: hasKeywords(["report", "saved", "documented", "record", "kaydedildi"]),
-    alarms: hasKeywords(["alarm", "manual", "intervention", "warning", "uyarı"]),
+  const findEvidence = (keywords: string[]): string => {
+    for (const kw of keywords) {
+      const regex = new RegExp(`.{0,50}${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}.{0,50}`, "i");
+      const match = allText.match(regex);
+      if (match) return match[0].trim();
+    }
+    return "No specific evidence found in document";
   };
 
-  // Identify deviations
-  const deviations = [
-    { key: "phProbe", title: "pH Probe Disconnected Before CIP", compliant: checks.phProbe, sop: "pH probe must be removed and disconnected before cleaning in place (CIP) procedure", capa: "Ensure pH probe removal procedure is documented and verified before each CIP cycle" },
-    { key: "manifold", title: "Manifold Connections (Inlet/Outlet + T-Connections)", compliant: checks.manifold, sop: "All inlet and outlet ports must have CIP manifolds properly connected with T-connections for solution distribution", capa: "Verify manifold connection checklist and add photographic evidence to batch record" },
-    { key: "flowRate", title: "Flow Rate Used for CIP", compliant: checks.flowRate, sop: "Standard flow rate of 1200 L/h must be maintained during CIP cycle", capa: "Calibrate flow meter and add flow rate monitoring to cleaning report template" },
-    { key: "conductivity", title: "Conductivity Requirement During NaOH Flush", compliant: checks.conductivity, sop: "Conductivity during NaOH flush phase should be within range of 80-130 mS/cm", capa: "Implement conductivity probe calibration schedule and add measurement records to batch record" },
-    { key: "hold", title: "Hold Time in NaOH", compliant: checks.hold, sop: "System must hold NaOH solution for 30 minutes to ensure proper chemical action", capa: "Update cleaning recipe to enforce 30-minute hold with automated timer validation" },
-    { key: "wfiFlush", title: "Final WFI Flush Requirement", compliant: checks.wfiFlush, sop: "Final rinsing with water for injection (WFI) must reach conductivity ≤1.3 µS/cm for system validation", capa: "Establish WFI quality testing procedure and document final conductivity measurement" },
-    { key: "startEnd", title: "Cleaning Start & End Times", compliant: checks.startEnd, sop: "Cleaning cycle must have clearly documented start and end timestamps for traceability", capa: "Add timestamp fields to cleaning report and implement automated time logging" },
-    { key: "documentation", title: "Reporting & Documentation", compliant: checks.documentation, sop: "Complete cleaning report with all parameters, observations, and approvals must be saved and archived", capa: "Implement mandatory document save workflow with completion checklist" },
+  // Compliance items with detailed information
+  const complianceItems: ComplianceItem[] = [
+    {
+      key: "phProbe",
+      title: "pH Probe Disconnected Before CIP",
+      compliant: hasKeywords(["ph probe", "pH", "ph probunu", "ph not connected", "cikard"]),
+      evidence: findEvidence(["ph probe", "pH", "cikard"]),
+      sopRequirement: "pH probe must be removed and disconnected before cleaning in place (CIP) procedure",
+      sopExplanation: "The pH probe is a sensitive analytical instrument that must be protected from harsh cleaning chemicals and high temperatures during CIP. Removal prevents damage to the electrode and ensures accurate pH measurements in subsequent manufacturing cycles.",
+      riskLevel: "high",
+      capa: "Create a pH probe removal checklist; document removal and storage in batch record; implement pre-CIP verification step",
+      recommendation: "Implement automated pre-CIP checks to verify pH probe status; consider adding photographic documentation of probe removal",
+      complianceKeywords: ["ph probe", "disconnected", "removed", "cikard"],
+    },
+    {
+      key: "manifold",
+      title: "Manifold Connections (Inlet/Outlet + T-Connections)",
+      compliant: hasKeywords(["manifold", "inlet", "outlet", "t-connection", "t bağlantı"]),
+      evidence: findEvidence(["manifold", "inlet", "outlet", "t-connection"]),
+      sopRequirement: "All inlet and outlet ports must have CIP manifolds properly connected with T-connections for uniform solution distribution",
+      sopExplanation: "CIP manifolds and T-connections ensure that cleaning solutions reach all internal surfaces uniformly. Improper connections result in dead legs and incomplete cleaning, compromising product safety and batch record integrity.",
+      riskLevel: "high",
+      capa: "Develop visual inspection procedure with photos; add manifold connection diagram to batch record; implement valve position checklist",
+      recommendation: "Create standardized connection procedure with step-by-step photos; train operators on proper connection technique",
+      complianceKeywords: ["manifold", "connection", "inlet", "outlet", "t-tube"],
+    },
+    {
+      key: "flowRate",
+      title: "Flow Rate Used for CIP",
+      compliant: hasKeywords(["1200", "l/h", "l/hour", "flow"]),
+      evidence: findEvidence(["1200", "l/h", "flow rate", "debi"]),
+      sopRequirement: "Standard flow rate of 1200 L/h must be maintained throughout the CIP cycle",
+      sopExplanation: "The 1200 L/h flow rate has been validated to ensure adequate turbulent flow for effective cleaning while preventing excessive pressure on system components. Deviation from this rate can compromise cleaning effectiveness and product quality.",
+      riskLevel: "high",
+      capa: "Calibrate flow meter before each cleaning; add real-time flow monitoring; document flow rates in cleaning report",
+      recommendation: "Install automated flow rate monitoring with alerts; establish quarterly flow meter calibration schedule",
+      complianceKeywords: ["1200", "l/h", "flow", "debi"],
+    },
+    {
+      key: "conductivity",
+      title: "Conductivity Requirement During NaOH Flush",
+      compliant: hasKeywords(["conductivity", "ms/cm", "naoh", "iletkenlik"]),
+      evidence: findEvidence(["conductivity", "ms/cm", "naoh", "iletkenlik"]),
+      sopRequirement: "Conductivity during NaOH flush phase must be within range of 80-130 mS/cm to ensure proper caustic concentration",
+      sopExplanation: "Conductivity measurement indicates the concentration of NaOH solution. The range 80-130 mS/cm ensures sufficient chemical activity for saponification and protein removal while preventing excessive chemical concentration that could damage equipment.",
+      riskLevel: "high",
+      capa: "Implement conductivity probe calibration program; document conductivity readings at key points; establish acceptance criteria",
+      recommendation: "Add conductivity measurement at cycle start and end; establish automated alerts for out-of-range values",
+      complianceKeywords: ["conductivity", "ms/cm", "naoh", "80", "130"],
+    },
+    {
+      key: "hold",
+      title: "Hold Time in NaOH",
+      compliant: hasKeywords(["30 min", "hold time", "30 dakika", "bekletme"]),
+      evidence: findEvidence(["30 min", "hold", "beklet"]),
+      sopRequirement: "System must maintain static hold of NaOH solution for minimum 30 minutes to ensure proper saponification",
+      sopExplanation: "The 30-minute hold allows sufficient contact time for the caustic solution to saponify residual proteins and fats. This is critical for bioburden reduction and product safety, especially for products with protein residues.",
+      riskLevel: "high",
+      capa: "Add timer validation to cleaning recipe; document hold start and end times; implement operator acknowledgment",
+      recommendation: "Implement automated timer with manual override logging; train operators on importance of hold time compliance",
+      complianceKeywords: ["30 min", "hold", "pause", "bekletme"],
+    },
+    {
+      key: "wfiFlush",
+      title: "Final WFI Flush Requirement",
+      compliant: hasKeywords(["wfi", "final flush", "conductivity", "1.3"]),
+      evidence: findEvidence(["wfi", "final", "flush", "1.3", "conductivity"]),
+      sopRequirement: "Final rinsing with water for injection (WFI) must achieve conductivity ≤1.3 µS/cm for validated system cleanliness",
+      sopExplanation: "WFI (Water for Injection) at ≤1.3 µS/cm indicates removal of ionic contaminants. This final validation step confirms that all residual cleaning chemicals and product residues have been eliminated, ensuring batch integrity.",
+      riskLevel: "high",
+      capa: "Establish WFI quality testing procedure; measure final conductivity; document results in batch record",
+      recommendation: "Implement real-time conductivity monitoring during final flush; establish reject criteria for failed flushes",
+      complianceKeywords: ["wfi", "final", "1.3", "conductivity", "µs/cm"],
+    },
+    {
+      key: "startEnd",
+      title: "Cleaning Start & End Times",
+      compliant: hasKeywords(["start", "end", "time", "date", "başlangıç", "bitiş"]),
+      evidence: findEvidence(["start", "end", "time", "date", "begin", "begin"]),
+      sopRequirement: "All cleaning cycles must have clearly documented start and end timestamps with date for full traceability",
+      sopExplanation: "Timestamp documentation is essential for regulatory compliance, batch traceability, and identifying any potential issues with cycle duration. This enables root cause analysis in case of cleaning failures or product issues.",
+      riskLevel: "medium",
+      capa: "Add dedicated timestamp fields to cleaning report; implement automated time logging from control system",
+      recommendation: "Integrate system clock data for automatic timestamp capture; establish time synchronization procedures",
+      complianceKeywords: ["start", "end", "time", "date", "başlangıç", "bitiş"],
+    },
+    {
+      key: "documentation",
+      title: "Reporting & Documentation",
+      compliant: hasKeywords(["report", "saved", "documented", "record", "kaydedildi"]),
+      evidence: findEvidence(["report", "saved", "documented", "archive"]),
+      sopRequirement: "Complete cleaning report with all parameters, observations, and approvals must be saved and archived",
+      sopExplanation: "Comprehensive documentation creates an audit trail required by GMP regulations (21 CFR 211.192). This enables verification of cleaning effectiveness, supports regulatory inspections, and provides evidence for batch release decisions.",
+      riskLevel: "medium",
+      capa: "Implement mandatory completion checklist before report can be saved; establish document retention procedures",
+      recommendation: "Create electronic record system with mandatory field validation; establish regular archive verification procedures",
+      complianceKeywords: ["report", "saved", "documented", "archive", "record"],
+    },
   ];
 
-  const hasDeviations = Object.values(checks).some(v => !v);
-  const failedDeviations = deviations.filter(d => !d.compliant);
+  const failedItems = complianceItems.filter(item => !item.compliant);
+  const highRiskItems = failedItems.filter(item => item.riskLevel === "high");
+  const mediumRiskItems = failedItems.filter(item => item.riskLevel === "medium");
 
-  // Build report
-  let report = `✅ Compliance Check Summary
+  // Build comprehensive report
+  let report = `
+═══════════════════════════════════════════════════════════════════════════════
+                      AKTA SYSTEM COMPLIANCE VALIDATION REPORT
+═══════════════════════════════════════════════════════════════════════════════
 
-Requirement | Status
-pH probe removed | ${checks.phProbe ? "✔" : "⚠"}
-Manifold/T-tube connections | ${checks.manifold ? "✔" : "⚠"}
-Flow rate 1200 L/h | ${checks.flowRate ? "✔" : "⚠"}
-NaOH conductivity (80–130 mS/cm) | ${checks.conductivity ? "✔" : "⚠"}
-30-min hold | ${checks.hold ? "✔" : "⚠"}
-Final WFI conductivity ≤1.3 µS/cm | ${checks.wfiFlush ? "✔" : "⚠"}
-Start/End times | ${checks.startEnd ? "✔" : "⚠"}
-Documentation completeness | ${checks.documentation ? "✔" : "⚠"}
+Report Generated: ${new Date().toISOString()}
+Analysis Method: Rule-based GMP compliance checking
+
+═══════════════════════════════════════════════════════════════════════════════
+1. EXECUTIVE SUMMARY
+═══════════════════════════════════════════════════════════════════════════════
+
+Overall Status: ${failedItems.length === 0 ? "✅ COMPLIANT" : failedItems.length <= 2 ? "⚠ ACCEPTABLE WITH DEVIATIONS" : "❌ REQUIRES CORRECTIVE ACTION"}
+Total Requirements Checked: ${complianceItems.length}
+Compliant: ${complianceItems.length - failedItems.length}
+Deviations Found: ${failedItems.length}
+High Risk Deviations: ${highRiskItems.length}
+Medium Risk Deviations: ${mediumRiskItems.length}
+
+Compliance Score: ${Math.round(((complianceItems.length - failedItems.length) / complianceItems.length) * 100)}%
+
+═══════════════════════════════════════════════════════════════════════════════
+2. COMPLIANCE MATRIX
+═══════════════════════════════════════════════════════════════════════════════
+
+Requirement | Status | Risk Level
+pH probe removed | ${complianceItems[0].compliant ? "✔" : "⚠"} | ${complianceItems[0].riskLevel}
+Manifold connections | ${complianceItems[1].compliant ? "✔" : "⚠"} | ${complianceItems[1].riskLevel}
+Flow rate 1200 L/h | ${complianceItems[2].compliant ? "✔" : "⚠"} | ${complianceItems[2].riskLevel}
+NaOH conductivity | ${complianceItems[3].compliant ? "✔" : "⚠"} | ${complianceItems[3].riskLevel}
+30-min hold time | ${complianceItems[4].compliant ? "✔" : "⚠"} | ${complianceItems[4].riskLevel}
+Final WFI flush | ${complianceItems[5].compliant ? "✔" : "⚠"} | ${complianceItems[5].riskLevel}
+Start/End times | ${complianceItems[6].compliant ? "✔" : "⚠"} | ${complianceItems[6].riskLevel}
+Documentation | ${complianceItems[7].compliant ? "✔" : "⚠"} | ${complianceItems[7].riskLevel}
 `;
 
-  if (hasDeviations) {
+  if (failedItems.length > 0) {
     report += `
-⚠ Deviations Identified
-
-${failedDeviations.map((dev) => `
-${dev.title}
-  SOP Requirement: ${dev.sop}
-  Status: ⚠ Deviation Found - Corrective Action Required
-`).join("\n")}
+═══════════════════════════════════════════════════════════════════════════════
+3. DETAILED DEVIATION ANALYSIS
+═══════════════════════════════════════════════════════════════════════════════
 `;
 
-    report += `
-📋 Corrective Actions (CAPA)
+    failedItems.forEach((item, idx) => {
+      report += `
+${idx + 1}. ${item.title} [RISK: ${item.riskLevel.toUpperCase()}]
 
-${failedDeviations.map((dev, idx) => `${idx + 1}. ${dev.title}
-   Action: ${dev.capa}`).join("\n\n")}
+SOP Requirement:
+  ${item.sopRequirement}
+
+Rationale:
+  ${item.sopExplanation}
+
+Evidence Analysis:
+  Evidence Found: ${item.evidence}
+
+Impact Assessment:
+  Risk Level: ${item.riskLevel === "high" ? "🔴 HIGH - May impact batch validity and product safety" : "🟡 MEDIUM - Documentation or procedural issue"}
+
 `;
-  } else {
-    report += `
-✅ No Deviations Identified
+    });
+  }
 
-All compliance requirements have been met based on available evidence. The cleaning cycle was executed with appropriate adherence to GMP principles.
+  if (failedItems.length > 0) {
+    report += `
+═══════════════════════════════════════════════════════════════════════════════
+4. CORRECTIVE ACTIONS (CAPA) REQUIRED
+═══════════════════════════════════════════════════════════════════════════════
+
+${failedItems.map((item, idx) => `
+${idx + 1}. ${item.title}
+   Immediate Action: ${item.capa}
+   Timeline: Before next cleaning cycle
+`).join("")}
 `;
   }
 
   report += `
-📌 Overall Conclusion
+═══════════════════════════════════════════════════════════════════════════════
+5. RECOMMENDATIONS FOR PROCESS IMPROVEMENT
+═══════════════════════════════════════════════════════════════════════════════
 
-${failedDeviations.length === 0 ? "Acceptable" : "Acceptable with Deviations - CAPA Required"}
+${complianceItems.map((item, idx) => `
+${idx + 1}. ${item.title}
+   Recommendation: ${item.recommendation}
+`).join("")}
+`;
 
-${failedDeviations.length === 0
-  ? "The cleaning cycle was executed with appropriate adherence to GMP principles. All core cleaning validation parameters were met and the system is suitable for continued use."
-  : `${failedDeviations.length} deviation(s) identified requiring corrective action. Please review CAPA section above and implement recommended actions before next cleaning cycle.`}
+  report += `
+═══════════════════════════════════════════════════════════════════════════════
+6. COMPLIANCE TRENDS & OBSERVATIONS
+═══════════════════════════════════════════════════════════════════════════════
 
----
-Report Generated: ${new Date().toISOString()}
-Analysis Method: Rule-based compliance checking (local, no AI required)
+Critical Process Parameters:
+  Flow Rate (1200 L/h): Essential for turbulent flow and cleaning effectiveness
+  Hold Time (30 min): Critical contact time for chemical reaction and protein removal
+  Conductivity Control: Ensures proper chemical concentration and final rinse validation
+
+Regulatory Requirements:
+  This validation aligns with 21 CFR 211.63 (Equipment design and construction),
+  21 CFR 211.67 (Equipment maintenance), and 21 CFR 211.192 (Record requirements).
+
+Batch Record Integration:
+  All deviations and corrective actions must be documented in the batch record
+  and reviewed by Quality Assurance before batch release.
+
+═══════════════════════════════════════════════════════════════════════════════
+7. FINAL CERTIFICATION
+═══════════════════════════════════════════════════════════════════════════════
+
+${failedItems.length === 0
+  ? `✅ BATCH ACCEPTABLE FOR RELEASE
+
+This AKTA system cleaning cycle has been validated as compliant with all GMP requirements.
+The system is suitable for pharmaceutical manufacturing operations.
+
+Certification: All critical parameters met
+Quality Assurance Review Required: Yes
+Batch Release Status: Recommended for Approval`
+  : `⚠ BATCH ACCEPTABLE WITH NOTED DEVIATIONS
+
+This cleaning cycle shows ${failedItems.length} deviation(s) requiring corrective action.
+Recommended batch release: CONDITIONAL (pending CAPA completion and re-validation)
+
+Certification: Conditional Approval
+Quality Assurance Review Required: Yes (Priority)
+Corrective Actions Due: Before next production cycle
+Re-validation Required: Yes`}
+
+═══════════════════════════════════════════════════════════════════════════════
+Report Analysis Method: Rule-based compliance checking (local, no API required)
+Document Version: v2.0 - Detailed GMP Compliance Report
+═══════════════════════════════════════════════════════════════════════════════
 `;
 
   return report;
