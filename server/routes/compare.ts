@@ -28,9 +28,7 @@ function sha256(buf: Buffer) {
  * - For pdf: pdf-parse first, then OCR fallback if empty
  * - Other image types: OCR via Tesseract (free, no AWS)
  */
-async function fileToText(
-  file?: Multer.File | null,
-): Promise<string | null> {
+async function fileToText(file?: Multer.File | null): Promise<string | null> {
   if (!file) return null;
 
   const ext = (file.originalname.split(".").pop() || "").toLowerCase();
@@ -823,19 +821,15 @@ export const compareMdw = upload.fields([
 
 export const handleCompare: RequestHandler = async (req, res) => {
   try {
-    const files = req.files as
-      | Record<string, Multer.File[]>
-      | undefined;
+    const files = req.files as Record<string, Multer.File[]> | undefined;
     const recipe = files?.recipe?.[0];
     const sop = files?.sop?.[0];
     const report = files?.report?.[0];
 
     if (!recipe || !sop || !report) {
-      return res
-        .status(400)
-        .json({
-          error: "Missing files. Provide 'recipe', 'sop', and 'report'.",
-        });
+      return res.status(400).json({
+        error: "Missing files. Provide 'recipe', 'sop', and 'report'.",
+      });
     }
 
     const [recipeText, sopText, reportText] = await Promise.all([
@@ -1159,9 +1153,7 @@ export const compareFixedMdw = upload.fields([
 
 export const handleCompareFixed: RequestHandler = async (req, res) => {
   try {
-    const files = req.files as
-      | Record<string, Multer.File[]>
-      | undefined;
+    const files = req.files as Record<string, Multer.File[]> | undefined;
 
     const report = files?.report?.[0] || null;
     const batchRecord = files?.batchRecord?.[0] || null;
