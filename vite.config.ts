@@ -5,6 +5,11 @@ import { createServer } from "./server";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
+  // 👇 VERY IMPORTANT
+  root: "client",
+
+  base: "/", // required for Vercel
+
   server: {
     host: "::",
     port: 8080,
@@ -13,10 +18,18 @@ export default defineConfig(({ mode }) => ({
       deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "server/**"],
     },
   },
+
   build: {
-    outDir: "dist/spa",
+    // 👇 output goes to root/dist/spa
+    outDir: "../dist/spa",
+    emptyOutDir: true,
   },
-  plugins: [react(), expressPlugin()],
+
+  plugins: [
+    react(),
+    expressPlugin(), // dev-only
+  ],
+
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./client"),
@@ -28,11 +41,9 @@ export default defineConfig(({ mode }) => ({
 function expressPlugin(): Plugin {
   return {
     name: "express-plugin",
-    apply: "serve", // Only apply during development (serve mode)
+    apply: "serve", // ONLY dev mode
     configureServer(server) {
       const app = createServer();
-
-      // Add Express app as middleware to Vite dev server
       server.middlewares.use(app);
     },
   };
