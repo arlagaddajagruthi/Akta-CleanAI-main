@@ -330,8 +330,8 @@ export default function Process() {
       {view?.complianceReport && (
         <Card>
           <CardHeader>
-            <CardTitle>Compliance check</CardTitle>
-            <CardDescription>Focused compliance against Cleaning Recipe and SOP with deviations and CAPA.</CardDescription>
+            <CardTitle>Pipeline Analysis: Report → Batch Record</CardTitle>
+            <CardDescription>Automated compliance validation comparing cleaning report against fixed SOP and recipe standards with deviation tracking.</CardDescription>
           </CardHeader>
           <CardContent>
             <ComplianceReportRenderer report={view.complianceReport} />
