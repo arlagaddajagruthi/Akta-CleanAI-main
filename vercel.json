@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "outputDirectory": "dist/spa",
   "builds": [
     {
       "src": "server/index.ts",
