@@ -17,6 +17,12 @@ export default defineConfig(({ mode }) => ({
       allow: [".", "../shared"],
       deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "server/**"],
     },
+    allowedHosts: [
+      "localhost",
+      "127.0.0.1",
+      "*.onrender.com",
+      "akta-cleanai-main.onrender.com",
+    ],
   },
 
   build: {
