@@ -14,9 +14,15 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8080,
     fs: {
-      allow: ["./client", "./shared"],
+      allow: [".", "../shared"],
       deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "server/**"],
     },
+    allowedHosts: [
+      "localhost",
+      "127.0.0.1",
+      "*.onrender.com",
+      "akta-cleanai-main.onrender.com",
+    ],
   },
 
   build: {
