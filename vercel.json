@@ -1,16 +1,17 @@
 {
   "version": 2,
+  "buildCommand": "pnpm build",
   "outputDirectory": "dist/spa",
-  "builds": [
-    {
-      "src": "server/index.ts",
-      "use": "@vercel/node"
+  "public": "dist/spa",
+  "functions": {
+    "api/**/*.ts": {
+      "runtime": "nodejs22.x"
     }
-  ],
+  },
   "routes": [
     {
       "src": "/api/(.*)",
-      "dest": "server/index.ts"
+      "dest": "dist/server/production.mjs"
     },
     {
       "src": "/(.*)",
