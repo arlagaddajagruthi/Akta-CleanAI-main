@@ -32,6 +32,12 @@ export default defineConfig({
         // External dependencies that should not be bundled
         "express",
         "cors",
+        "multer",
+        "dotenv",
+        "pdf-parse",
+        "pdfjs-dist",
+        "tesseract.js",
+        "@aws-sdk/client-textract",
       ],
       output: {
         format: "es",
