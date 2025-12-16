@@ -1,6 +1,7 @@
 {
   "version": 2,
-  "public": "dist/spa",
+  "buildCommand": "vite build",
+  "outputDirectory": "dist/spa",
   "rewrites": [
     {
       "source": "/api/(.*)",
