@@ -826,21 +826,11 @@ async function readFixedText(name: "recipe" | "sop"): Promise<string | null> {
 }
 
 async function loadFixedTextsOrThrow() {
-  const [recipeText, sopText] = await Promise.all([
-    readFixedText("recipe"),
-    readFixedText("sop"),
-  ]);
-
-  if (!recipeText || !sopText) {
-    const missingFiles = [];
-    if (!recipeText) missingFiles.push("recipe");
-    if (!sopText) missingFiles.push("sop");
-
-    throw new Error(
-      `Missing fixed AKTA files: ${missingFiles.join(", ")}. Expected in server/fixed/ or api/fixed/. Looking in: ${fixedDir}`,
-    );
-  }
-  return { recipeText, sopText };
+  // Use embedded constants - always available in any environment (dev or serverless)
+  return {
+    recipeText: FIXED_RECIPE_TEXT,
+    sopText: FIXED_SOP_TEXT,
+  };
 }
 
 /* -------------------------------------------------------------------------- */
