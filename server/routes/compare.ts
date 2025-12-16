@@ -719,22 +719,23 @@ Document Version: v2.0 - Detailed GMP Compliance Report
 /* -------------------------------------------------------------------------- */
 
 // Resolve the fixed files directory
-// In development: server/fixed
+// In development: server/fixed (relative to compare.ts: ../fixed)
 // In Vercel serverless: api/fixed (files are copied there for deployment)
 const getFixedDir = () => {
-  const dirname = import.meta.dirname;
+  const dirname = import.meta.dirname; // This is server/routes
 
   // Try multiple possible locations in order of preference
   const possiblePaths = [
-    // Vercel serverless: files copied to api/fixed
-    path.join(dirname, "../api/fixed"),
-    // Development: relative to this file (server/routes/)
+    // Vercel serverless: files copied to api/fixed (up 2 levels, then api/fixed)
+    path.join(dirname, "../../api/fixed"),
+    // Development: relative to this file in server/routes, go up to server/
     path.join(dirname, "../fixed"),
-    // Root level development
-    path.join(process.cwd(), "server/fixed"),
+    // Fallback: try from process.cwd()
+    path.join(process.cwd(), "server", "fixed"),
+    path.join(process.cwd(), "api", "fixed"),
   ];
 
-  // Return the first one; fs.readFile will handle missing files
+  // Return the first path; fs.readFile will handle if it doesn't exist
   return possiblePaths[0];
 };
 
