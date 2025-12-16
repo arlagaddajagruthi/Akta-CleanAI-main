@@ -804,13 +804,21 @@ async function bufferToText(
 }
 
 async function readFixedText(name: "recipe" | "sop"): Promise<string | null> {
+  const errors: string[] = [];
   for (const filePath of candidatePaths(name)) {
     try {
       const buf = await fs.readFile(filePath);
       const text = await bufferToText(buf, filePath);
       if (text?.trim()) return text;
-    } catch {}
+    } catch (err: any) {
+      errors.push(`${filePath}: ${err?.message}`);
+    }
   }
+
+  if (errors.length > 0) {
+    console.error(`⚠️ Failed to load ${name}:`, errors);
+  }
+
   return null;
 }
 
