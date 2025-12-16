@@ -5,10 +5,10 @@ import { createServer } from "./server";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
-  // 👇 VERY IMPORTANT
+  // Frontend root
   root: "client",
 
-  base: "/", // required for Vercel
+  base: "/",
 
   server: {
     host: "::",
@@ -17,16 +17,10 @@ export default defineConfig(({ mode }) => ({
       allow: [".", "../shared"],
       deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "server/**"],
     },
-    allowedHosts: [
-      "localhost",
-      "127.0.0.1",
-      "*.onrender.com",
-      "akta-cleanai-main.onrender.com",
-    ],
   },
 
   build: {
-    // 👇 output goes to root/dist/spa
+    // Output for static hosting
     outDir: "../dist/spa",
     emptyOutDir: true,
     rollupOptions: {
@@ -39,8 +33,11 @@ export default defineConfig(({ mode }) => ({
   },
 
   plugins: [
-    react(),
-    expressPlugin(), // dev-only
+    react({
+      // 🔥 THIS FIXES `_jsxDEV is not a function`
+      jsxImportSource: "react",
+    }),
+    expressPlugin(), // dev-only backend middleware
   ],
 
   resolve: {
@@ -51,10 +48,14 @@ export default defineConfig(({ mode }) => ({
   },
 }));
 
+/**
+ * Dev-only Express integration
+ * Will NOT run in production build
+ */
 function expressPlugin(): Plugin {
   return {
     name: "express-plugin",
-    apply: "serve", // ONLY dev mode
+    apply: "serve", // IMPORTANT: dev only
     configureServer(server) {
       const app = createServer();
       server.middlewares.use(app);
