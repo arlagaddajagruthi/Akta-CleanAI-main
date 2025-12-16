@@ -718,17 +718,9 @@ Document Version: v2.0 - Detailed GMP Compliance Report
 /*  FIXED FILE READER UTILITIES                                              */
 /* -------------------------------------------------------------------------- */
 
-// In Vercel serverless, __dirname is the api folder
-// We need to look for files relative to the project root or in the distribution
-const fixedDir = (() => {
-  try {
-    // Try local development path first
-    return path.join(process.cwd(), "server", "fixed");
-  } catch {
-    // Fallback for serverless: look in current directory structure
-    return path.join(import.meta.dirname, "../server/fixed");
-  }
-})();
+// Get the directory of this file and look for fixed files relative to it
+const __dirname = import.meta.dirname;
+const fixedDir = path.join(__dirname, "../fixed");
 
 const candidatePaths = (name: string) =>
   ["txt", "pdf", "json", "yaml", "yml"].map((ext) =>
