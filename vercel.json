@@ -1,4 +1,14 @@
 {
   "version": 2,
-  "public": "dist/spa"
+  "public": "dist/spa",
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index.ts"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
 }
