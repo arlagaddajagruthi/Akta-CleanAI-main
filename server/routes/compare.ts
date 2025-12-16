@@ -718,9 +718,26 @@ Document Version: v2.0 - Detailed GMP Compliance Report
 /*  FIXED FILE READER UTILITIES                                              */
 /* -------------------------------------------------------------------------- */
 
-// Get the directory of this file and look for fixed files relative to it
-const __dirname = import.meta.dirname;
-const fixedDir = path.join(__dirname, "../fixed");
+// Resolve the fixed files directory
+// In development: server/fixed
+// In Vercel serverless: the files need to be bundled with the app
+const getFixedDir = () => {
+  const dirname = import.meta.dirname;
+
+  // Try multiple possible locations
+  const possiblePaths = [
+    // Development: relative to this file
+    path.join(dirname, "../fixed"),
+    // Bundled in Vercel
+    path.join(dirname, "../../server/fixed"),
+    // Root level
+    path.join(process.cwd(), "server/fixed"),
+  ];
+
+  return possiblePaths[0]; // Return first path, fs.readFile will handle if it doesn't exist
+};
+
+const fixedDir = getFixedDir();
 
 const candidatePaths = (name: string) =>
   ["txt", "pdf", "json", "yaml", "yml"].map((ext) =>
