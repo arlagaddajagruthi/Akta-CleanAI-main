@@ -1,20 +1,22 @@
 {
   "version": 2,
-  "buildCommand": "pnpm build",
+  "buildCommand": "vite build",
   "public": "dist/spa",
-  "functions": {
-    "server/**/*.ts": {
-      "runtime": "nodejs22.x"
-    }
+  "env": {
+    "PING_MESSAGE": "@PING_MESSAGE"
   },
-  "rewrites": [
+  "routes": [
     {
-      "source": "/api/(.*)",
-      "destination": "/server/index.ts"
+      "src": "/api/(.*)",
+      "dest": "/api/index.ts"
     },
     {
-      "source": "/(.*)",
-      "destination": "/dist/spa/index.html"
+      "src": "/(?!api)",
+      "dest": "/dist/spa/index.html"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/dist/spa/$1"
     }
   ]
 }
