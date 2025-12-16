@@ -29,7 +29,6 @@ export default defineConfig(({ mode }) => ({
     // 👇 output goes to root/dist/spa
     outDir: "../dist/spa",
     emptyOutDir: true,
-    minify: "terser",
     rollupOptions: {
       output: {
         manualChunks: {
