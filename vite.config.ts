@@ -29,6 +29,13 @@ export default defineConfig(({ mode }) => ({
     // 👇 output goes to root/dist/spa
     outDir: "../dist/spa",
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          react: ["react", "react-dom", "react-router-dom"],
+        },
+      },
+    },
   },
 
   plugins: [
