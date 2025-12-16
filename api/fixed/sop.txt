@@ -1,0 +1,100 @@
+AbdiBio SOP DS Üretim Prosedürleri
+DOKÜMAN ADI
+Document Name
+DS Üretiminde Kromatografi Sisteminin Çalışması ve Temizlenmesi
+Operation and Cleaning of Chromatography System in DS Production
+DOKÜMAN NO / 
+REV.NO
+Document Number / 
+Rev.No
+BMÜP-010 / 4
+SAYFA NO/TOPLAM 
+SAYFA NO
+Page no/Total Page no
+Sayfa 1 / 17
+YÜRÜRLÜK TARİHİ
+Effective Date 25.12.2024 GEÇERLİLİK TARİHİ
+Expiry Date 25.12.2027
+QMex | Doküman Yönetimi / QMex Document Management SOP no : BKG.047 F002/00
+25.12.2024 13:03:28, Nazmiye Gayenur HUT
+current_info], rrent_info], 
+ELEKTRONİK DAĞITIM LİSTESİ
+Electronic Distribution List
+Yönetim Kurulu\CEO Bölümü\AbdiBio Grup Başkanlığı\AbdiBio Operasyon 
+Direktörlüğü\AbdiBio Drug Substance\AbdiBio Drug Substance,Yönetim 
+Kurulu\CEO Bölümü\AbdiBio Grup Başkanlığı\AbdiBio Grup Başkanlığı\AbdiBio
+Kalite Güvence,Yönetim Kurulu\CEO Bölümü\AbdiBio Grup Başkanlığı
+YERİNE GEÇTİĞİ DOKÜMANLAR
+Superseded Documents N/A
+GÖRÜŞ ALINANLAR
+Commented by CEMREHAN FEDACI,AYSUN ÇAKIRLAR,HAKAN ÇAKIROĞLU
+BASILI KOPYA DAĞITIM LİSTESİ
+Hard Copy
+ -
+HAZIRLAYAN
+Prepared by
+GÖREV
+Job Description
+E-ONAY TARİH/SAAT
+E-Approval Date/Time
+Sriram ANBUCHELVAN AbdiBio Drug Substance Downstream Üretim 
+Uzmanı 08.12.2024 19:06:41
+KONTROL EDEN
+Controlled by
+GÖREV
+Job Description
+E-ONAY TARİH/SAAT
+E-Approval Date/Time
+ Burcu PINAR AbdiBio Validasyon Yöneticisi 16.12.2024 16:04:16
+ Utku YILDIRIM AbdiBio Kalite Güvence Uzmanı 17.12.2024 08:06:25
+ Almila YENER AbdiBio Üretim Kalite Hizmetleri Mühendisi 17.12.2024 09:08:00
+AbdiBio KALİTE GÜVENCE 
+DOKÜMAN KONTROL
+AbdiBio Quality Assurance Document 
+Controlled by
+GÖREV
+Job Description
+E-ONAY TARİH/SAAT
+E-Approval Date/Time
+Fikriye SALMAN AbdiBio Kalite Güvence Uzman Teknisyeni 17.12.2024 09:55:26
+ONAYLAYAN
+Controlled by
+GÖREV
+Job Description
+E-ONAY TARİH/SAAT
+E-Approval Date/Time
+Lakshmana Kumar ARLAGADDA AbdiBio Üretim Müdürü 17.12.2024 10:44:46
+Gozde TURKAY AbdiBio Kalite Güvence Yöneticisi 17.12.2024 20:44:54
+Yürürlükte
+...
+1. AMAÇ / PURPOSE
+Bu prosedürün amacı, Abdi İbrahim İlaç San. Tic. A.Ş. Biyoteknolojik Ürünler Üretim Tesisi (AbdiBio), DS 
+üretiminde kromatografi sisteminin operasyonunu ve temizliğini tanımlamaktır.
+The purpose of this procedure is to define the operation and cleaning of chromatography system in Abdi İbrahim İlaç
+San. ve Tic. A.Ş. Biotechnological Products Production Site (AbdiBio), DS production.
+...
+6.3.7 Sistem CIP ve Saklama / CIP and Storage of the System
+• Yerinde temizlik işleminden önce pH probunu çıkarın ve pH akış hücresini kör tapa ile kapatın. Ayrıca
+sistemin CIP operasyonunun uygun bir şekilde gerçekleşebilmesi için gerekli olan tüm pompa giriş ve 
+çıkışlarına CIP manifoldlarını bağlayın.
+• pH problarını kullanılmadığında WFI ile temizleyin, kurulayın ve 3M KCl çözeltisi içinde saklayın.
+• Sistem CIP işlemi için Form-1'de verilen talimatları izleyin ve detayları kaydedin.
+• Cihaz CIP işlemi için 0.5 N NaOH solüsyonu durulama işlemi için ise WFI kullanın.
+• İşleme başlamadan önce WFI ve NaOH torbalarını içeren torbaları birbirine T bağlantı ile bağlayın, bu 
+T bağlantıyı ise kromatografi cihazının A ve B pompalarına ait inletlerin manifoldlarını birbirine 
+bağlayan ayrı T bağlantı ile birleştirin.
+• Bağlantıların tamamlanmasının ardından temizlik işlemleri için gerekli spesifikasyonları belirten Tablo 2’i referans alarak işlemleri gerçekleştirin.
+Tablo / Table 2: AKTA Chromatography Devices Cleaning Methods
+AKTA Process 1"–1–2 (11-70-A1 & 11-70-A2), 316 SS:
+- Flow Rate: 1200 L/h
+- Initial WFI Rinse Volume: 100 L
+- 0.5 N NaOH Rinse Volume: 100 L
+- NaOH Hold: 30 Minutes
+- Final WFI Rinse Volume: 200 L or until reach WFI cond. limits
+• Kromatografi sistem hatlarının şartlanmasının ardından, ilgili cihaz özelliklerini göz önünde bulundurarak akışı gerçekleştirin; iletkenlik değeri 80 – 130 mS/cm değer aralığına ulaştığından emin olun.
+• İnkübasyon süresinin dolmasının ardından WFI torbasının klempini açın ve uygun bir akış hızı ile iletkenlik değeri WFI limitlerine ulaşıncaya kadar (≤1.3 µS) WFI akışı gerçekleştirin.
+...
+7. REFERANSLAR / REFERENCES
+...
+9. REVİZYON DETAYLARI / REVISION DETAILS
+- 08/12/2024: Annex reclassified; storage clarification.
