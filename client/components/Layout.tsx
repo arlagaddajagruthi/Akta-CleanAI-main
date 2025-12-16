@@ -26,10 +26,13 @@ interface OutletContextValue {
 export default function Layout() {
   const location = useLocation();
   const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [selectedHistory, setSelectedHistory] = useState<HistoryItem | null>(
-    null,
-  );
+  const [selectedHistory, setSelectedHistory] =
+    useState<HistoryItem | null>(null);
   const [resetTrigger, setResetTrigger] = useState<number>(0);
+
+  /* ------------------------------------------------------------------------ */
+  /*  Load history                                                            */
+  /* ------------------------------------------------------------------------ */
 
   useEffect(() => {
     try {
@@ -37,6 +40,10 @@ export default function Layout() {
       if (raw) setHistory(JSON.parse(raw));
     } catch {}
   }, []);
+
+  /* ------------------------------------------------------------------------ */
+  /*  Handlers                                                                */
+  /* ------------------------------------------------------------------------ */
 
   const handleSelectHistory = (item: HistoryItem) => {
     setSelectedHistory(item);
@@ -60,8 +67,13 @@ export default function Layout() {
     triggerProcessReset: handleNewSession,
   };
 
+  /* ------------------------------------------------------------------------ */
+  /*  Render                                                                  */
+  /* ------------------------------------------------------------------------ */
+
   return (
     <div className="min-h-screen bg-[radial-gradient(80rem_40rem_at_50%_-10%,hsl(var(--accent)/0.4),transparent),linear-gradient(to_bottom_right,hsl(var(--background)),hsl(var(--muted)))]">
+      {/* Sidebar */}
       <HistorySidebar
         items={history}
         onSelect={handleSelectHistory}
@@ -69,9 +81,11 @@ export default function Layout() {
         onNewSession={handleNewSession}
       />
 
+      {/* Main content wrapper */}
       <div className="transition-all duration-300 md:ml-64">
+        {/* Header */}
         <header className="sticky top-0 z-40 backdrop-blur supports-[backdrop-filter]:bg-background/70 border-b">
-          <div className="container flex h-16 items-center gap-6">
+          <div className="mx-auto max-w-7xl px-6 flex h-16 items-center gap-6">
             <Link to="/" className="flex items-center gap-2">
               <div className="size-8 rounded-md bg-primary/10 ring-1 ring-primary/30 grid place-items-center">
                 <svg
@@ -90,6 +104,7 @@ export default function Layout() {
                 AKTA CleanAI
               </span>
             </Link>
+
             <nav className="hidden md:flex items-center gap-1">
               {navItems.map((n) => (
                 <NavLink
@@ -106,14 +121,21 @@ export default function Layout() {
                 </NavLink>
               ))}
             </nav>
-            <div className="ml-auto flex items-center gap-2"></div>
+
+            <div className="ml-auto flex items-center gap-2">
+              {/* reserved for future actions */}
+            </div>
           </div>
         </header>
-        <main className="container py-10">
+
+        {/* Page content (FIXED WIDTH + CENTERED) */}
+        <main className="mx-auto max-w-5xl px-6 py-12">
           <Outlet context={{ ...contextValue, resetTrigger }} />
         </main>
+
+        {/* Footer */}
         <footer className="border-t">
-          <div className="container py-8 text-sm text-muted-foreground flex items-center justify-between">
+          <div className="mx-auto max-w-7xl px-6 py-8 text-sm text-muted-foreground flex items-center justify-between">
             <p>© {new Date().getFullYear()} AKTA CleanAI</p>
             <p className="hidden sm:block">
               Automated AKTA cleaning report → batch record pipeline
