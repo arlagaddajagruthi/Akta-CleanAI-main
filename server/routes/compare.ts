@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import type { RequestHandler } from "express";
 import type { Multer } from "multer";
+import { FIXED_RECIPE_TEXT, FIXED_SOP_TEXT } from "./fixed-content";
 
 /* -------------------------------------------------------------------------- */
 /*  Multer setup                                                              */
