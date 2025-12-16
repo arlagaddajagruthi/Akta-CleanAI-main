@@ -18,7 +18,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route element={<Layout />}>
-              <Route path="/" element={<Index />} />
+              <Route path="/" element={<Process />} />
               <Route path="/process" element={<Process />} />
             </Route>
             <Route path="*" element={<NotFound />} />
