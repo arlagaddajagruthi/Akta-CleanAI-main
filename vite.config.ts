@@ -39,9 +39,7 @@ export default defineConfig(({ mode }) => ({
   },
 
   plugins: [
-    react({
-      jsxImportSource: "react",
-    }),
+    react(),
     expressPlugin(), // dev-only
   ],
 
