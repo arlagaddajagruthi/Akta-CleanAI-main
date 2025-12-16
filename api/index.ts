@@ -1,12 +1,11 @@
 import { createServer } from "../server";
-import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 // Create Express app instance
 const app = createServer();
 
-// Vercel serverless handler
-export default function handler(req: VercelRequest, res: VercelResponse) {
-  // Set up proper headers for CORS and content type
+// Vercel serverless handler - works with any req/res objects
+export default function handler(req: any, res: any) {
+  // Set up proper headers for CORS
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader(
     "Access-Control-Allow-Methods",
@@ -21,6 +20,5 @@ export default function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   // Pass request to Express app
-  // VercelRequest/VercelResponse are compatible with Express middleware
-  app(req as any, res as any);
+  app(req, res);
 }
