@@ -1,22 +1,4 @@
 {
   "version": 2,
-  "buildCommand": "vite build",
-  "public": "dist/spa",
-  "env": {
-    "PING_MESSAGE": "@PING_MESSAGE"
-  },
-  "routes": [
-    {
-      "src": "/api/(.*)",
-      "dest": "/api/index.ts"
-    },
-    {
-      "src": "/(?!api)",
-      "dest": "/dist/spa/index.html"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "/dist/spa/$1"
-    }
-  ]
+  "public": "dist/spa"
 }
