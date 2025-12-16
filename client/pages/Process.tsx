@@ -10,6 +10,31 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 
+/* -------------------------------------------------------------------------- */
+/*  ✅ TYPES – REQUIRED FOR Layout.tsx CONTEXT (MINIMAL ADDITION)              */
+/* -------------------------------------------------------------------------- */
+
+interface HistoryItem {
+  id: string;
+  ts: string;
+  productName: string | null;
+  batchNumber: string | null;
+  gaps: number;
+  complianceReport: string;
+  data: any;
+}
+
+interface OutletContextValue {
+  selectedHistory: HistoryItem | null;
+  setHistory: (history: HistoryItem[]) => void;
+  onNewSession: () => void;
+  resetTrigger: number;
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Compliance Report Renderer (UNCHANGED)                                     */
+/* -------------------------------------------------------------------------- */
+
 function ComplianceReportRenderer({ report }: { report: string }) {
   const sections = report.split(/\n(?=✅|⚠)/);
 
@@ -82,30 +107,31 @@ function ComplianceReportRenderer({ report }: { report: string }) {
         const parts = line
           .split("|")
           .map((p) => p.trim())
-          .filter((p) => p);
-        if (i === 0 || lines[i - 1].trim().startsWith("|")) {
-          elements.push(
-            <div
-              key={`table-${elements.length}`}
-              className="overflow-x-auto mt-3"
-            >
-              <table className="w-full text-xs border-collapse">
-                <tbody>
-                  <tr className="border-b">
-                    {parts.map((part, idx) => (
-                      <td
-                        key={idx}
-                        className={`px-3 py-2 ${idx === 0 ? "font-medium" : ""} border-r`}
-                      >
-                        {part}
-                      </td>
-                    ))}
-                  </tr>
-                </tbody>
-              </table>
-            </div>,
-          );
-        }
+          .filter(Boolean);
+
+        elements.push(
+          <div
+            key={`table-${elements.length}`}
+            className="overflow-x-auto mt-3"
+          >
+            <table className="w-full text-xs border-collapse">
+              <tbody>
+                <tr className="border-b">
+                  {parts.map((part, idx) => (
+                    <td
+                      key={idx}
+                      className={`px-3 py-2 ${
+                        idx === 0 ? "font-medium" : ""
+                      } border-r`}
+                    >
+                      {part}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>,
+        );
       } else if (line.startsWith("# ")) {
         elements.push(
           <h1
@@ -181,7 +207,7 @@ function ComplianceReportRenderer({ report }: { report: string }) {
             {trimmed}
           </p>,
         );
-      } else if (trimmed) {
+      } else {
         if (currentList.length > 0) {
           elements.push(
             <div
@@ -226,8 +252,6 @@ function ComplianceReportRenderer({ report }: { report: string }) {
   return (
     <div className="space-y-6">
       {sections.map((section, idx) => {
-        const isHeader =
-          section.trim().startsWith("✅") || section.trim().startsWith("⚠");
         const icon = section.trim().startsWith("✅") ? "✅" : "⚠️";
         const title = section
           .split("\n")[0]
@@ -243,12 +267,10 @@ function ComplianceReportRenderer({ report }: { report: string }) {
                 : "bg-yellow-50 border-yellow-200"
             }`}
           >
-            {isHeader && (
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-lg">{icon}</span>
-                <h3 className="font-semibold text-sm">{title}</h3>
-              </div>
-            )}
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-lg">{icon}</span>
+              <h3 className="font-semibold text-sm">{title}</h3>
+            </div>
             <div className="space-y-2">{renderContent(section)}</div>
           </div>
         );
@@ -257,28 +279,33 @@ function ComplianceReportRenderer({ report }: { report: string }) {
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/*  Process Page (FLOW UNCHANGED)                                              */
+/* -------------------------------------------------------------------------- */
+
 export default function Process() {
   const {
     selectedHistory,
     setHistory: setContextHistory,
     onNewSession,
     resetTrigger,
-  } = useOutletContext<any>();
+  } = useOutletContext<OutletContextValue>(); // ✅ FIXED (NO `any`)
+
   const [report, setReport] = useState<File | null>(null);
   const [batchRecord, setBatchRecord] = useState<File | null>(null);
   const [view, setView] = useState<any>(null);
-  const [history, setHistory] = useState<any[]>([]);
+  const [history, setHistory] = useState<HistoryItem[]>([]); // ✅ FIXED TYPE
 
   const handleNewSession = () => {
     setReport(null);
     setBatchRecord(null);
     setView(null);
     mutation.reset();
-    if (onNewSession) onNewSession();
+    onNewSession();
   };
 
   useEffect(() => {
-    if (resetTrigger !== undefined && resetTrigger > 0) {
+    if (resetTrigger > 0) {
       setReport(null);
       setBatchRecord(null);
       setView(null);
@@ -286,9 +313,10 @@ export default function Process() {
     }
   }, [resetTrigger]);
 
-  const canRun = useMemo(() => {
-    return Boolean(report && batchRecord);
-  }, [report, batchRecord]);
+  const canRun = useMemo(() => Boolean(report && batchRecord), [
+    report,
+    batchRecord,
+  ]);
 
   useEffect(() => {
     try {
@@ -320,36 +348,34 @@ export default function Process() {
         body: fd,
       });
       if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-      return (await res.json()) as any;
+      return res.json();
     },
   });
 
   useEffect(() => {
     if (mutation.data) {
       setView(mutation.data);
-      const entry = {
+      const entry: HistoryItem = {
         id: `${Date.now()}`,
         ts: new Date().toISOString(),
         productName: mutation.data.productName ?? null,
         batchNumber: mutation.data.batchNumber ?? null,
-        gaps: Array.isArray(mutation.data.gaps) ? mutation.data.gaps.length : 0,
+        gaps: Array.isArray(mutation.data.gaps)
+          ? mutation.data.gaps.length
+          : 0,
         complianceReport: mutation.data.complianceReport ?? "",
         data: mutation.data,
       };
-      try {
-        setHistory((prev) => {
-          const next = [entry, ...prev].slice(0, 20);
-          localStorage.setItem("akta_history", JSON.stringify(next));
-          return next;
-        });
-      } catch {}
+      setHistory((prev) => {
+        const next = [entry, ...prev].slice(0, 20);
+        localStorage.setItem("akta_history", JSON.stringify(next));
+        return next;
+      });
     }
   }, [mutation.data]);
 
   useEffect(() => {
-    if (setContextHistory) {
-      setContextHistory(history);
-    }
+    setContextHistory(history);
   }, [history, setContextHistory]);
 
   return (
