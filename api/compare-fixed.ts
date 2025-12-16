@@ -1,7 +1,7 @@
-import type { VercelRequest, VercelResponse } from "@vercel/node";
+import type { IncomingMessage, ServerResponse } from "http";
 
 /* -------------------------------------------------------------------------- */
-/*  Utility helpers (copied & safe)                                            */
+/*  Utility helpers                                                           */
 /* -------------------------------------------------------------------------- */
 
 function trunc(s: string | null, max = 120000) {
@@ -39,12 +39,14 @@ async function openaiRequest(
       });
 
       if (!resp.ok) return null;
+
       const json = await resp.json();
       return json?.choices?.[0]?.message?.content ?? null;
     } catch {
       await new Promise((r) => setTimeout(r, 1500));
     }
   }
+
   return null;
 }
 
@@ -82,7 +84,7 @@ ${trunc(reportText)}
 }
 
 /* -------------------------------------------------------------------------- */
-/*  RULE-BASED COMPLIANCE (YOUR LOGIC – UNCHANGED)                            */
+/*  RULE-BASED COMPLIANCE LOGIC                                                */
 /* -------------------------------------------------------------------------- */
 
 interface ComplianceItem {
@@ -161,15 +163,19 @@ Generated: ${new Date().toISOString()}
 }
 
 /* -------------------------------------------------------------------------- */
-/*  ✅ VERCEL HANDLER (THIS IS THE KEY PART)                                   */
+/*  VERCEL API HANDLER (NO @vercel/node)                                      */
 /* -------------------------------------------------------------------------- */
 
 export default async function handler(
-  req: VercelRequest,
-  res: VercelResponse,
+  req: IncomingMessage & { method?: string; body?: any },
+  res: ServerResponse & {
+    status: (code: number) => any;
+    json: (body: any) => void;
+  },
 ) {
   if (req.method !== "POST") {
-    return res.status(405).json({ error: "POST only" });
+    res.status(405).json({ error: "POST only" });
+    return;
   }
 
   try {
@@ -181,9 +187,10 @@ export default async function handler(
     } = req.body || {};
 
     if (!reportText && !batchRecordText) {
-      return res.status(400).json({
+      res.status(400).json({
         error: "Provide reportText or batchRecordText",
       });
+      return;
     }
 
     const complianceReport = generateRuleBasedComplianceReport(
@@ -193,9 +200,9 @@ export default async function handler(
       reportText,
     );
 
-    return res.status(200).json({ complianceReport });
+    res.status(200).json({ complianceReport });
   } catch (err: any) {
-    return res.status(500).json({
+    res.status(500).json({
       error: err?.message || "Internal server error",
     });
   }
