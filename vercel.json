@@ -10,12 +10,20 @@
   ],
   "routes": [
     {
-      "src": "/api/(.*)",
+      "src": "^/api/(.*)$",
       "dest": "/api/$1"
     },
     {
-      "src": "/(.*)",
+      "src": "^/assets/(.*)$",
+      "headers": {
+        "Content-Type": "application/javascript"
+      },
+      "dest": "/assets/$1"
+    },
+    {
+      "src": "^(?!/api/|/assets/|/favicon.ico).*$",
       "dest": "/index.html"
     }
   ]
 }
+
