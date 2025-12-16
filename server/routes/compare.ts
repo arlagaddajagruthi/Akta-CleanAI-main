@@ -831,8 +831,12 @@ async function loadFixedTextsOrThrow() {
   ]);
 
   if (!recipeText || !sopText) {
+    const missingFiles = [];
+    if (!recipeText) missingFiles.push("recipe");
+    if (!sopText) missingFiles.push("sop");
+
     throw new Error(
-      "Fixed AKTA Recipe/SOP not found in server/fixed/. Add recipe.(txt|pdf|json|yaml|yml) and sop.(txt|pdf|json|yaml|yml).",
+      `Missing fixed AKTA files: ${missingFiles.join(", ")}. Expected in server/fixed/ or api/fixed/. Looking in: ${fixedDir}`,
     );
   }
   return { recipeText, sopText };
