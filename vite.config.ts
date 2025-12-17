@@ -5,7 +5,7 @@ import { createServer } from "./server";
 
 export default defineConfig(({ mode }) => ({
   root: "client",
-  base: "/",
+  base: "./",
 
   server: {
     host: "::",
