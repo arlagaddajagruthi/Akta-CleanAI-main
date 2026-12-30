@@ -17,5 +17,3 @@ pnpm install
 pnpm dev
 ```
 
-## Credits
-Initial scaffolding generated with Builder.io.
